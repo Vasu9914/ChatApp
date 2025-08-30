@@ -22,6 +22,8 @@ const GlobalContextProvider = ({ children }) => {
   useEffect(() => {
     if (token) {
       setToken(localStorage.getItem("token"));
+    } else {
+      localStorage.removeItem("token");
     }
   }, [token]);
   return (

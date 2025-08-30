@@ -114,8 +114,6 @@ export default function Chat({ friendId, userId }) {
     [backendUrl, friendId, token, limit, loading]
   );
   const handleCopyMessage = (messageContent) => {
-
-
     if (!messageContent) {
       toast.error("No message content to copy");
       setMessageidDropdown(null);
@@ -183,6 +181,32 @@ export default function Chat({ friendId, userId }) {
     if (NewMessages.trim() || sendimage) {
       const trimmedMessage = NewMessages.trim();
 
+      // Create optimistic message object
+      const optimisticMessage = {
+        _id: `temp-${Date.now()}`, // Temporary ID
+        content: trimmedMessage,
+        image: sendimage ? URL.createObjectURL(sendimage) : null,
+        sender: userId,
+        receiver: friendId,
+        createdAt: new Date().toISOString(),
+        isRead: false,
+        status: "sending", // Mark as sending
+      };
+
+      // Add message to UI immediately (optimistic UI)
+      setMessages((prev) => [...prev, optimisticMessage]);
+
+      // Clear input immediately
+      setNewMessages("");
+      setSendImage(null);
+
+      // Auto scroll to bottom immediately
+      setTimeout(() => {
+        if (chatBoxRef.current) {
+          chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
+        }
+      }, 100);
+
       sendMessageMutation.mutate(
         {
           receiverId: friendId,
@@ -191,20 +215,34 @@ export default function Chat({ friendId, userId }) {
         },
         {
           onSuccess: (data) => {
-            setNewMessages("");
-            setSendImage(null); // Reset the selected image
-            // Add the sent message immediately to the UI
-            console.log("Sent message data:", data);
-            setMessages((prev) => [...prev, data.message]);
-
-            // Auto scroll to bottom after sending
-            setTimeout(() => {
-              if (chatBoxRef.current) {
-                chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
-              }
-            }, 100);
+            // Replace optimistic message with real message from server
+            setMessages((prev) =>
+              prev.map((msg) => {
+                if (msg._id === optimisticMessage._id) {
+                  console.log(
+                    "Replacing optimistic message with server response:",
+                    data.message
+                  );
+                  return { ...data.message, status: "sent" };
+                }
+                return msg;
+              })
+            );
+            console.log("Message sent successfully:", data);
           },
-          onError: () => alert("Failed to send message"),
+          onError: (error) => {
+            // Mark message as failed instead of removing it
+            setMessages((prev) =>
+              prev.map((msg) => {
+                if (msg._id === optimisticMessage._id) {
+                  return { ...msg, status: "failed" };
+                }
+                return msg;
+              })
+            );
+            toast.error("Failed to send message");
+            console.error("Send message error:", error);
+          },
         }
       );
     }
@@ -217,26 +255,31 @@ export default function Chat({ friendId, userId }) {
       // Check with both possible property names for compatibility
       const messageSenderId = message.senderId || message.sender;
       const messageReceiverId = message.receiverId || message.receiver;
-
+      console.log("Message sender ID:", messageSenderId);
+      console.log("Message receiver ID:", messageReceiverId);
       // Only add message if it's for this chat (either sent to or received from this friend)
       if (messageSenderId === friendId || messageReceiverId === friendId) {
         setMessages((prev) => {
-          // Check if message already exists to prevent duplicates
-          const messageExists = prev.some(
+          // Check if this message already exists (to prevent duplicates)
+          const existingMessage = prev.find(
             (msg) =>
-              (msg._id && msg._id === message._id) ||
+              msg._id === message._id ||
               (msg.content === message.content &&
+                msg.sender === message.sender &&
                 Math.abs(
                   new Date(msg.createdAt) - new Date(message.createdAt)
-                ) < 1000)
+                ) < 1000) // Within 1 second
           );
 
-          if (messageExists) {
+          if (existingMessage) {
+            console.log("Message already exists, skipping duplicate");
             return prev;
           }
 
           return [...prev, message];
         });
+
+        console.log("Message added to chat:", message);
 
         // Auto-scroll to bottom for new messages
         setTimeout(() => {
@@ -305,7 +348,7 @@ export default function Chat({ friendId, userId }) {
                     isOwn
                       ? "bg-blue-500 text-white"
                       : "bg-gray-200 text-gray-800"
-                  }`}
+                  } ${msg.status === "sending" ? "opacity-70" : ""}`}
                 >
                   {msg.content == "" ? (
                     <img
@@ -317,7 +360,67 @@ export default function Chat({ friendId, userId }) {
                       }}
                     />
                   ) : (
-                    msg.content
+                    <div>
+                      {msg.content}
+                      {/* Status indicator for own messages */}
+                      {isOwn && (
+                        <span className="ml-2 text-xs opacity-75">
+                          {msg.status === "sending" && "⏳"}
+                          {msg.status === "sent" && "✓"}
+                          {msg.status === "failed" && (
+                            <span
+                              className="cursor-pointer hover:opacity-100"
+                              title="Click to retry"
+                              onClick={() => {
+                                // Retry sending failed message
+                                const retryMessage = {
+                                  ...msg,
+                                  status: "sending",
+                                };
+                                setMessages((prev) =>
+                                  prev.map((m) =>
+                                    m._id === msg._id ? retryMessage : m
+                                  )
+                                );
+
+                                sendMessageMutation.mutate(
+                                  {
+                                    receiverId: friendId,
+                                    content: msg.content,
+                                    image: null, // Cannot retry image messages easily
+                                  },
+                                  {
+                                    onSuccess: (data) => {
+                                      setMessages((prev) =>
+                                        prev.map((m) =>
+                                          m._id === msg._id
+                                            ? {
+                                                ...data.message,
+                                                status: "sent",
+                                              }
+                                            : m
+                                        )
+                                      );
+                                    },
+                                    onError: () => {
+                                      setMessages((prev) =>
+                                        prev.map((m) =>
+                                          m._id === msg._id
+                                            ? { ...m, status: "failed" }
+                                            : m
+                                        )
+                                      );
+                                    },
+                                  }
+                                );
+                              }}
+                            >
+                              ❌
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </div>
                   )}
 
                   {/* Message options button */}
@@ -348,7 +451,7 @@ export default function Chat({ friendId, userId }) {
                     >
                       Copy
                     </button>
-                    {console.log("Message content:", msg._id)}
+
                     {isOwn && (
                       <button
                         className="block px-3 py-2 text-sm text-red-600 hover:bg-gray-100 w-full text-left"

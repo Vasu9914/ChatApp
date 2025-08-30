@@ -1,7 +1,7 @@
 import messageModel from "../models/messageModel.js";
 import { redisClient } from "../config/redisClient.js";
 import userModel from "../models/userModel.js";
-import getRoomId from "../services/GetRoomId.js";
+import getRoomId from "../services/getRoomId.js";
 import { v2 as cloudinary } from "cloudinary";
 const getMessages = async (req, res) => {
   const { friendId } = req.params;
@@ -42,38 +42,44 @@ const getMessages = async (req, res) => {
 const sendMessage = async (req, res) => {
   const io = req.app.get("io");
   const { receiverId, content } = req.body;
+  const senderId = req.user._id;
 
   let imageUrl = null;
 
-  // Handle image upload to Cloudinary if file is provided
-  if (req.file) {
-    try {
+  try {
+    // Check receiver existence
+    const receiver = await userModel.findById(receiverId);
+    if (!receiver) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Receiver not found" });
+    }
+
+    // Check if receiver blocked sender
+    if (receiver.blockedUsers.includes(senderId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You are blocked by this user",
+      });
+    }
+
+    // Upload image if provided
+    if (req.file) {
       const result = await cloudinary.uploader.upload(req.file.path, {
         resource_type: "image",
         folder: "messageImages",
       });
       imageUrl = result.secure_url;
-      console.log("Image uploaded to Cloudinary:", imageUrl);
-    } catch (uploadError) {
-      console.error("Error uploading image to Cloudinary:", uploadError);
-      return res.status(500).json({
+    }
+
+    if (!receiverId || (!content && !imageUrl)) {
+      return res.status(400).json({
         success: false,
-        message: "Failed to upload image",
+        message: "Receiver ID and content or image are required",
       });
     }
-  }
 
-  const senderId = req.user._id;
-
-  console.log("senderId:", senderId, "NAME:", req.user.name);
-  if (!receiverId || (!content && !imageUrl)) {
-    return res.status(400).json({
-      success: false,
-      message: "Receiver ID and content or image are required",
-    });
-  }
-
-  try {
+    // Create new message
     const newMessage = await messageModel.create({
       sender: senderId,
       receiver: receiverId,
@@ -81,39 +87,39 @@ const sendMessage = async (req, res) => {
       image: imageUrl,
     });
 
-    // Emit to both sender and receiver immediately for real-time updates
     const messageData = {
       ...newMessage.toObject(),
       timestamp: new Date(),
     };
 
-    // Emit to receiver
+    // Emit to receiver and sender
     io.to(receiverId.toString()).emit("newMessage", messageData);
-    // Emit to sender for immediate UI update
-    // io.to(senderId.toString()).emit("newMessage", messageData);
+    io.to(senderId.toString()).emit("newMessage", messageData);
 
-    // Set last message in Redis (non-blocking)
-    redisClient.set(
+    // Save last message in Redis
+    await redisClient.set(
       `user:${receiverId}:lastMessageFrom:${senderId}`,
       JSON.stringify(content ? { content } : { image: imageUrl })
-    ).catch(err => console.error("Redis set error:", err));
+    );
 
-    // Update unread count (non-blocking)
+    // Update unread count
     const countKey = `user:${receiverId}:unreadCountFrom:${senderId}`;
-    redisClient.get(countKey).then(currentCount => {
-      if (currentCount === null) {
-        redisClient.set(countKey, 1);
-      } else {
-        redisClient.incr(countKey);
-      }
-    }).catch(err => console.error("Redis count error:", err));
+    const currentCount = await redisClient.get(countKey);
+    if (!currentCount) {
+      await redisClient.set(countKey, 1);
+    } else {
+      await redisClient.incr(countKey);
+    }
 
-    res.status(201).json({ success: true, message: newMessage });
+    return res.status(201).json({ success: true, message: newMessage });
   } catch (error) {
     console.error("Error sending message:", error);
-    res.status(500).json({ success: false, message: "Failed to send message" });
+    return res
+      .status(500)
+      .json({ success: false, message: "Failed to send message" });
   }
 };
+
 const markMessagesAsRead = async (req, res) => {
   try {
     const io = req.app.get("io");
@@ -278,6 +284,9 @@ const getLastMessage = async (req, res) => {
   }
 };
 
+
+
+
 export {
   getMessages,
   sendMessage,
@@ -285,5 +294,5 @@ export {
   deleteMessage,
   editMessage,
   clearChat,
-  getLastMessage,
+  getLastMessage
 };

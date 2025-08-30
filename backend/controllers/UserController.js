@@ -56,6 +56,7 @@ const Login = async (req, res) => {
     const user = await userModel
       .findOne({ email, password })
       .select("-password"); // Exclude password from response
+
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -82,7 +83,7 @@ const Login = async (req, res) => {
       },
       process.env.JWT_SECRET
     );
-
+    console.log("User logged in successfully:", user);
     res.status(200).json({
       success: true,
       message: "Login successful",
@@ -99,12 +100,15 @@ const Login = async (req, res) => {
 };
 
 const getFriends = async (req, res) => {
-  const userId = req.user._id; // Get user ID from authenticated request
+  const userId = req.user._id;
 
   try {
+    //here we only take unblockend user
     const user = await userModel
       .findById(userId)
       .populate("friends", "-password");
+
+    console.log("Unblocked users:", user);
 
     if (!user) {
       return res.status(404).json({
@@ -227,7 +231,10 @@ const getUserData = async (req, res) => {
   const userId = req.user._id; // Get user ID from authenticated request
 
   try {
-    const user = await userModel.findById(userId).select("-password");
+    const user = await userModel
+      .findById(userId)
+      .select("-password")
+      .populate("friends", "-password");
 
     if (!user) {
       return res.status(404).json({
@@ -425,6 +432,102 @@ const UpdateProfile = async (req, res) => {
     });
   }
 };
+const blockUser = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { friendId } = req.body;
+    const user = await userModel.findById(userId);
+    const friend = await userModel.findById(friendId);
+    if (!user || !friend) {
+      return res.status(404).json({
+        success: false,
+        message: "User or friend not found",
+      });
+    }
+    // Add friend to user's blocked list
+    user.blockedUsers.push(friendId);
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: "User blocked successfully",
+      user: {
+        _id: friend._id,
+        name: friend.name,
+        email: friend.email,
+        avatar: friend.avatar,
+        status: friend.status,
+      },
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to block user",
+    });
+  }
+};
+
+const unblockUser = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { friendId } = req.body;
+    const user = await userModel.findById(userId);
+    const friend = await userModel.findById(friendId);
+    if (!user || !friend) {
+      return res.status(404).json({
+        success: false,
+        message: "User or friend not found",
+      });
+    }
+    // Remove friend from user's blocked list
+    user.blockedUsers.pull(friendId);
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: "User unblocked successfully",
+      user: {
+        _id: friend._id,
+        name: friend.name,
+        email: friend.email,
+        avatar: friend.avatar,
+        status: friend.status,
+      },
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to unblock user",
+    });
+  }
+};
+
+const getBlockedUsers = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const user = await userModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+    //only like name , email , avtar , status ,
+    const blockedUsers = await userModel
+      .find({
+        _id: { $in: user.blockedUsers },
+      })
+      .select("name email avatar status");
+    return res.status(200).json({
+      success: true,
+      blockedUsers,
+      message: "Blocked users fetched successfully",
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch blocked users",
+    });
+  }
+};
 
 export {
   SignUp,
@@ -436,4 +539,7 @@ export {
   deleteFriend,
   UpdateProfile,
   getOnlineStatus,
+  blockUser,
+  unblockUser,
+  getBlockedUsers,
 };

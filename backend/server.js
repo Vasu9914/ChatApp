@@ -9,7 +9,7 @@ import messageRouter from "./routes/messageRoute.js";
 import { redisClient } from "./config/redisClient.js";
 import connectCloudinary from "./config/cloudinary.js";
 import otpRouter from "./routes/otpRoute.js";
-import getRoomId from "./services/GetRoomId.js";
+import getRoomId from "./services/getRoomId.js";
 import connectRedis from "./config/redisClient.js";
 dotenv.config();
 connectDB();

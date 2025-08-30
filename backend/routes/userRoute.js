@@ -9,6 +9,9 @@ import {
   deleteFriend,
   UpdateProfile,
   getOnlineStatus,
+  getBlockedUsers,
+  blockUser,
+  unblockUser
 } from "../controllers/UserController.js";
 import { userAuth } from "../middleware/userAuth.js";
 import upload from "../middleware/multer.js";
@@ -29,5 +32,9 @@ userRouter.put(
   upload.single("profileImage"),
   UpdateProfile
 );
+
+userRouter.get("/blockedUsers", userAuth, getBlockedUsers);
+userRouter.post("/blockUser", userAuth, blockUser);
+userRouter.post("/unblockUser", userAuth, unblockUser);
 
 export default userRouter;

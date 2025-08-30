@@ -5,7 +5,7 @@ import {
   deleteMessage,
   editMessage,
   clearChat,
-  getLastMessage,
+  getLastMessage
 } from "../controllers/MessageController.js";
 import express from "express";
 import { userAuth } from "../middleware/userAuth.js";
@@ -26,5 +26,6 @@ messageRouter.put("/editmessage", userAuth, editMessage);
 messageRouter.put("/markasread", userAuth, markMessagesAsRead);
 messageRouter.delete("/clearchat", userAuth, clearChat);
 messageRouter.post("/lastmessage", userAuth, getLastMessage);
+
 
 export default messageRouter;
