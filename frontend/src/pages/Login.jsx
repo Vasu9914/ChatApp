@@ -1,15 +1,13 @@
-import axios from "axios";
 import { useContext, useEffect, useState } from "react";
 import { AiFillEye, AiFillEyeInvisible } from "react-icons/ai";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
+import { login } from "../api/authApi";
 
 const Login = () => {
-  const { backendUrl, navigate, setToken, token } = useContext(GlobalContext);
-
-  const [forgetingPassword, setForgetingPassword] = useState(false);
+  const { navigate, setToken, token } = useContext(GlobalContext);
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -17,7 +15,6 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // Redirect if user is already logged in
   useEffect(() => {
     if (token) {
       navigate("/dashboard");
@@ -33,18 +30,14 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await axios.post(
-        `${backendUrl}/api/user/login`,
-        formData
-      );
-
-      if (response.data.success) {
-        localStorage.setItem("token", response.data.token);
-        setToken(response.data.token);
+      const response = await login(formData);
+      console.log("response:", response);
+      if (response.success) {
+        localStorage.setItem("token", response.token);
+        setToken(response.token);
         toast.success("Login successful");
-        navigate("/dashboard"); // Explicit navigation after successful login
       } else {
-        toast.error(response.data.message || "Login failed");
+        toast.error(response.message || "Login failed");
       }
     } catch (error) {
       console.error(error);

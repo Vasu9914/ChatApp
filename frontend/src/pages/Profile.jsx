@@ -3,6 +3,7 @@ import { UserContext } from "../contexts/UserContext";
 import { useUpdateProfile } from "../hooks/useUpdateProfile";
 import { toast } from "react-toastify";
 import { GlobalContext } from "../contexts/GlobalContext";
+import { formatMessageDate, getInitials } from "../utils/helpers.js";
 
 const Profile = () => {
   const { userData } = useContext(UserContext);
@@ -115,9 +116,7 @@ const Profile = () => {
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-gray-500">
-                  <span className="text-4xl">
-                    {formData.name.charAt(0).toUpperCase()}
-                  </span>
+                  <span className="text-4xl">{getInitials(formData.name)}</span>
                 </div>
               )}
             </div>
@@ -229,11 +228,11 @@ const Profile = () => {
             </div>
             <div>
               <span className="font-medium">Member Since:</span>{" "}
-              {new Date(userData.createdAt).toLocaleDateString()}
+              {formatMessageDate(userData.createdAt)}
             </div>
             <div>
               <span className="font-medium">Last Updated:</span>{" "}
-              {new Date(userData.updatedAt).toLocaleDateString()}
+              {formatMessageDate(userData.updatedAt)}
             </div>
             <div className="flex items-center space-x-2">
               <span className="font-medium">Status:</span>

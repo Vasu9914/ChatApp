@@ -1,13 +1,11 @@
 import { useState, useContext } from "react";
 import { UserContext } from "../contexts/UserContext";
-import { GlobalContext } from "../contexts/GlobalContext";
-import axios from "axios";
+import { updateProfile as updateProfileAPI } from "../api/authApi";
 import { toast } from "react-toastify";
 
 export const useUpdateProfile = () => {
   const [isLoading, setIsLoading] = useState(false);
   const { setUserData } = useContext(UserContext);
-  const { backendUrl, token } = useContext(GlobalContext);
 
   const updateProfile = async (profileData, avatarFile = null) => {
     setIsLoading(true);
@@ -22,24 +20,15 @@ export const useUpdateProfile = () => {
         formData.append("profileImage", avatarFile);
       }
 
-      const response = await axios.put(
-        `${backendUrl}/api/user/updateprofile`,
-        formData,
-        {
-          headers: {
-            token,
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
+      const response = await updateProfileAPI(formData);
 
-      if (response.data.success) {
-        setUserData(response.data.user);
-          toast.success("Profile updated successfully!");
-        return { success: true, user: response.data.user };
+      if (response.success) {
+        setUserData(response.user);
+        toast.success("Profile updated successfully!");
+        return { success: true, user: response.user };
       } else {
-        toast.error(response.data.message || "Failed to update profile");
-        return { success: false, error: response.data.message };
+        toast.error(response.message || "Failed to update profile");
+        return { success: false, error: response.message };
       }
     } catch (error) {
       console.error("Error updating profile:", error);

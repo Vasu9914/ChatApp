@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
 import { useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
+import { blockFriend, unblockFriend } from "../api/friendApi.js";
+import { clearChat as clearChatAPI } from "../api/messagesApi.js";
 import AddFriendModal from "../components/AddFriendModal.jsx";
 import Chat from "../components/Chat.jsx";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
@@ -11,12 +12,14 @@ import { useMarkAsRead } from "../hooks/useMarkAsRead.js";
 import { useSendMessage } from "../hooks/useSendMessage.js";
 import useSocketStatus from "../hooks/useSocketStatus.js";
 import socket from "../services/socket.js";
+import { formatMessageDate } from "../utils/helpers.js";
+import { getOnlineStatus } from "../api/friendApi.js";
 const Dashboard = () => {
   const { friendData, setFriendData, userData, isLoadingFriends, setUserData } =
     useContext(UserContext);
   console.log("FriendData ", friendData);
 
-  const { backendUrl, navigate, token } = useContext(GlobalContext);
+  const { navigate, token } = useContext(GlobalContext);
   const queryClient = useQueryClient();
 
   useSocketStatus();
@@ -42,18 +45,12 @@ const Dashboard = () => {
 
   const clearChat = async () => {
     try {
-      const response = await axios.delete(
-        `${backendUrl}/api/messages/clearchat`,
-        {
-          headers: { token },
-          data: { friendId: selectedFriend._id },
-        }
-      );
-      if (response.data.success) {
+      const response = await clearChatAPI(selectedFriend._id);
+      if (response.success) {
         toast.success("Chat cleared successfully");
         queryClient.invalidateQueries(["messages", selectedFriend._id]);
       } else {
-        toast.error(response.data.message || "Failed to clear chat");
+        toast.error(response.message || "Failed to clear chat");
       }
     } catch (error) {
       console.error("Error clearing chat:", error);
@@ -137,18 +134,14 @@ const Dashboard = () => {
 
   const handleBlockUser = async (friendId) => {
     try {
-      const response = await axios.post(
-        `${backendUrl}/api/user/blockUser`,
-        { friendId },
-        { headers: { token } }
-      );
-      console.log("Block user response:", response.data);
-      if (response.data.success) {
+      const response = await blockFriend(friendId);
+      console.log("Block user response:", response);
+      if (response.success) {
         toast.success("User blocked successfully");
         // queryClient.invalidateQueries(["friends"]);
-        updateChanges(response.data.user, "block");
+        updateChanges(response.user, "block");
       } else {
-        toast.error(response.data.message || "Failed to block user");
+        toast.error(response.message || "Failed to block user");
       }
     } catch (error) {
       console.error("Error blocking user:", error);
@@ -158,22 +151,39 @@ const Dashboard = () => {
 
   const handleUnblockUser = async (friendId) => {
     try {
-      const response = await axios.post(
-        `${backendUrl}/api/user/unblockUser`,
-        { friendId },
-        { headers: { token } }
-      );
-      if (response.data.success) {
+      const response = await unblockFriend(friendId);
+      if (response.success) {
         toast.success("User unblocked successfully");
-        updateChanges(response.data.user, "unblock");
+        updateChanges(response.user, "unblock");
       } else {
-        toast.error(response.data.message || "Failed to unblock user");
+        toast.error(response.message || "Failed to unblock user");
       }
     } catch (error) {
       console.error("Error unblocking user:", error);
       toast.error("Failed to unblock user");
     }
   };
+
+  const fetchOnlineStatus = async (friendId) => {
+    try {
+      const response = await getOnlineStatus(friendId);
+      if (response.success) {
+        setOnlineStatus(response.isOnline);
+        setLastSeen(response.lastSeen);
+      } else {
+        toast.error(response.message || "Failed to fetch online status");
+      }
+    } catch (error) {
+      console.error("Error fetching online status:", error);
+      toast.error("Failed to fetch online status");
+    }
+  };
+
+  useEffect(() => {
+    if (selectedFriend) {
+      fetchOnlineStatus(selectedFriend._id);
+    }
+  }, [selectedFriend]);
 
   if (!userData) {
     return (
@@ -409,14 +419,7 @@ const Dashboard = () => {
                       ) : OnlineStatus ? (
                         "Online"
                       ) : (
-                        `Last seen: ${new Date(lastSeen).toLocaleTimeString(
-                          [],
-                          {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: true,
-                          }
-                        )}`
+                        `Last seen: ${formatMessageDate(lastSeen)}`
                       )}
                     </span>
                   </p>

@@ -1,7 +1,6 @@
-import axios from "axios";
 import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
-// import { useFriends } from "../hooks/useFriends.js";
+import { getUserData as getUserDataAPI } from "../api/authApi";
 import socket from "../services/socket.js";
 import { GlobalContext } from "./GlobalContext";
 
@@ -13,35 +12,32 @@ const UserContextProvider = ({ children }) => {
 
   const [friendData, setFriendData] = useState([]);
 
-  const { backendUrl, token, navigate, setToken } = useContext(GlobalContext);
+  const { token, navigate, setToken } = useContext(GlobalContext);
 
   // Fetch user data
   const getUserData = async () => {
     try {
       setIsDataLoading(true);
-      const response = await axios(`${backendUrl}/api/user/getUserData`, {
-        headers: { token },
-      });
-      console.log("User data fetched:", response.data);
-      if (response.data.success) {
-        setUserData(response.data.user);
-        setFriendData(response.data.user.friends);
+      const response = await getUserDataAPI();
+      if (response.success) {
+        setUserData(response.user);
+        setFriendData(response.user.friends);
       } else {
-        toast.error(response.data.message || "Failed to fetch user data");
+        toast.error(response.message || "Failed to fetch user data");
       }
     } catch (error) {
+      console.error("Error fetching user data:", error);
     } finally {
       setIsDataLoading(false);
     }
   };
 
-
   // Get user data on token change
   useEffect(() => {
-      
+    if (token) {
       getUserData();
-
-  }, [token, backendUrl]);
+    }
+  }, [token]);
 
   // Join socket room when user loaded
   useEffect(() => {
@@ -49,7 +45,6 @@ const UserContextProvider = ({ children }) => {
       socket.emit("joinRoom", userData._id);
     }
   }, [userData]);
-
 
   useEffect(() => {
     socket.on("friendDeleted", (data) => {
@@ -78,7 +73,6 @@ const UserContextProvider = ({ children }) => {
     socket.on("passwordReset", (data) => {
       const { message, userId, email } = data;
       setUserData(null);
-
       setToken(null);
       toast.success(message);
     });
@@ -91,20 +85,12 @@ const UserContextProvider = ({ children }) => {
     };
   }, []);
 
-
-  useEffect(() => {
-    if (!token) {
-      setUserData(null);
-    }
-  }, [token]);
-
-
   const value = {
     userData,
     setUserData,
     friendData,
     setFriendData,
-    isDataLoading
+    isDataLoading,
   };
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;

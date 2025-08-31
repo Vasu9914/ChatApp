@@ -1,19 +1,21 @@
 // hooks/useForgotPassword.js
-import { useState, useContext } from "react";
-import { GlobalContext } from "../contexts/GlobalContext";
-import { otpAPI } from "../services/api";
+import { useState } from "react";
+import {
+  forgotPassword as forgotPasswordAPI,
+  verifyOTP as verifyOTPAPI,
+  resetPassword as resetPasswordAPI,
+} from "../api/authApi";
 import { toast } from "react-toastify";
 import { SUCCESS_MESSAGES, ERROR_MESSAGES } from "../utils/constants";
 
 export const useForgotPassword = () => {
   const [isLoading, setIsLoading] = useState(false);
-  const { backendUrl } = useContext(GlobalContext);
 
   const sendOTP = async (email) => {
     setIsLoading(true);
 
     try {
-      const response = await otpAPI.forgotPassword(backendUrl, email);
+      const response = await forgotPasswordAPI(email);
 
       if (response.data.success) {
         toast.success(SUCCESS_MESSAGES.OTP_SENT);
@@ -39,7 +41,7 @@ export const useForgotPassword = () => {
     setIsLoading(true);
 
     try {
-      const response = await otpAPI.verifyOTP(backendUrl, email, otp);
+      const response = await verifyOTPAPI(email, otp);
 
       if (response.data.success) {
         toast.success(SUCCESS_MESSAGES.OTP_VERIFIED);
@@ -65,11 +67,7 @@ export const useForgotPassword = () => {
     setIsLoading(true);
 
     try {
-      const response = await otpAPI.resetPassword(
-        backendUrl,
-        email,
-        newPassword
-      );
+      const response = await resetPasswordAPI(email, newPassword);
 
       if (response.data.success) {
         toast.success(SUCCESS_MESSAGES.PASSWORD_RESET);

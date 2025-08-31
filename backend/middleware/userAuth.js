@@ -2,7 +2,8 @@ import jwt from "jsonwebtoken";
 import userModel from "../models/userModel.js";
 
 const userAuth = async (req, res, next) => {
-  const token = req.headers.token;
+  //this consider as a Bearer token
+  const token = req.headers.authorization?.split(" ")[1] || req.headers.token;
   if (!token) {
     console.log("No token found in headers or cookies");
     return res.status(401).json({
@@ -13,7 +14,7 @@ const userAuth = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-   
+
     const user = await userModel.findById(decoded.id).select("-password");
 
     if (!user) {
@@ -22,7 +23,7 @@ const userAuth = async (req, res, next) => {
         message: "User not found. Please log in again.",
       });
     }
-   
+
     req.user = user;
     next();
   } catch (error) {

@@ -304,14 +304,14 @@ const changeOnlineStatus = async (req, res) => {
 const getOnlineStatus = async (req, res) => {
   try {
     console.log("getOnlineStatus request received:", req.body);
-    const { userId } = req.body;
-    console.log("Fetching online status for userId:", userId);
-    const isOnlines = await redisClient.get(`user:${userId}:online`);
+    const { friendId } = req.body;
+    console.log("Fetching online status for friendId:", friendId);
+    const isOnlines = await redisClient.get(`user:${friendId}:online`);
 
     if (!isOnlines) {
       return res.status(200).json({
         success: true,
-        userId,
+        friendId,
         isOnline: false,
         lastSeen: null,
       });
@@ -321,7 +321,7 @@ const getOnlineStatus = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      userId,
+      friendId,
       isOnline: isOnline.isOnline,
       lastSeen: isOnline.lastSeen,
     });

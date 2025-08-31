@@ -1,20 +1,13 @@
-import { useContext } from "react";
-import { GlobalContext } from "../contexts/GlobalContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { editMessage } from "../api/messagesApi";
 
 const useEditMessage = (messageId, initialText) => {
-  const { backendUrl, token } = useContext(GlobalContext);
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
     mutationFn: async (newContent) => {
-      const { data } = await axios.put(
-        `${backendUrl}/api/messages/editmessage`,
-        { messageId, content: newContent },
-        { headers: { token } }
-      );
-      return data;
+      const result = await editMessage(messageId, newContent);
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["messages"]);

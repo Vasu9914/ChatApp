@@ -1,55 +1,35 @@
-import axios from "axios";
+import axiosInstance from "./axiosInstance";
 
-export const getFriends = async (backendUrl, token) => {
-  const res = await axios.get(`${backendUrl}/api/user/getFriends`, {
-    headers: {
-      token: token,
-    },
-  });
-
+export const getFriends = async () => {
+  const res = await axiosInstance.get("/api/user/getFriends");
   return res.data.friends || [];
 };
 
-export const addFriend = async (backendUrl, email) => {
-  const res = await axios.post(
-    `${backendUrl}/api/friends/add`,
-    {
-      email: email,
-    },
-    {
-      headers: {
-        token,
-      },
-    }
-  );
-  return res.data.friends || [];
+export const addFriend = async (email) => {
+  const res = await axiosInstance.post("/api/user/addFriend", { email });
+  return res.data;
 };
 
-export const getMessages = async (backendUrl, token, friendId) => {
-  
-  const res = await axios.get(`${backendUrl}/api/messages/${friendId}`, {
-    headers: {
-      token: token,
-    },
+export const deleteFriend = async (friendId) => {
+  const res = await axiosInstance.delete("/api/user/deleteFriend", {
+    data: { friendId },
   });
-    
-  return res.data.messages || [];
+  return res.data;
 };
 
-export const sendMessage = async (backendUrl, token, friendId, message) => {
-  const res = await axios.post(
-    `${backendUrl}/api/messages/sendmessage`,
-    {
-      receiverId: friendId,
-      content: message.content,
-      image: message.image,
-    },
-    {
-      headers: {
-        token: token,
-      },
-    }
-  );
+export const blockFriend = async (friendId) => {
+  const res = await axiosInstance.post("/api/user/blockUser", { friendId });
+  return res.data;
+};
 
-  return res.data.message || null;
+export const unblockFriend = async (friendId) => {
+  const res = await axiosInstance.post("/api/user/unblockUser", { friendId });
+  return res.data;
+};
+
+export const getOnlineStatus = async (friendId) => {
+  const res = await axiosInstance.post(`/api/user/getOnlineStatus`, {
+    friendId,
+  });
+  return res.data;
 };

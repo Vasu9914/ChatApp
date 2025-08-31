@@ -1,27 +1,17 @@
 import { useMutation } from "@tanstack/react-query";
-import axios from "axios";
-import { useContext } from "react";
 import { toast } from "react-toastify";
-import { GlobalContext } from "../contexts/GlobalContext";
+import { deleteFriend } from "../api/friendApi";
 
 const useDeleteFriendMutation = () => {
-  const { backendUrl, token } = useContext(GlobalContext);
-
   return useMutation({
     mutationFn: async (friendId) => {
-      const res = await axios.delete(`${backendUrl}/api/user/deleteFriend`, {
-        headers: {
-          token,
-          "Content-Type": "application/json",
-        },
-        data: { friendId }, // body must be inside config
-      });
+      const result = await deleteFriend(friendId);
 
-      if (!res.data?.success) {
-        throw new Error(res.data?.message || "Failed to delete friend");
+      if (!result?.success) {
+        throw new Error(result?.message || "Failed to delete friend");
       }
 
-      return res.data;
+      return result;
     },
     onSuccess: (data) => {
       toast.success(data.message);

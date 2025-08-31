@@ -1,18 +1,18 @@
-import axios from "axios";
 import { useContext, useEffect, useState } from "react";
 import { AiFillEye, AiFillEyeInvisible } from "react-icons/ai";
 import { toast } from "react-toastify";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
+import { register } from "../api/authApi";
 
 const Signup = () => {
-  const { backendUrl, setToken, navigate, token } = useContext(GlobalContext);
+  const { setToken, navigate, token } = useContext(GlobalContext);
 
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     password: "",
     confirmPassword: "",
-    status: "Hey there! I am using ChatApp", // Default status message
+    status: "Hey there! I am using ChatApp", 
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
@@ -43,18 +43,15 @@ const Signup = () => {
 
     setLoading(true);
     try {
-      const response = await axios.post(
-        backendUrl + "/api/user/signup",
-        formData
-      );
+      const response = await register(formData);
 
-      if (response.data.success) {
-        setToken(response.data.token);
-        localStorage.setItem("token", response.data.token);
+      if (response.success) {
+        setToken(response.token);
+        localStorage.setItem("token", response.token);
         toast.success("Signup successful");
         navigate("/dashboard");
       } else {
-        toast.error(response.data.message || "Signup failed");
+        toast.error(response.message || "Signup failed");
       }
     } catch (error) {
       console.error(error);

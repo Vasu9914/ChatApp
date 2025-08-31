@@ -1,11 +1,15 @@
-import axios from "axios";
-import imageCompression from "browser-image-compression";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { GlobalContext } from "../contexts/GlobalContext.jsx";
+import { deleteMessage, getMessages } from "../api/messagesApi.js";
 import { useMarkAsRead } from "../hooks/useMarkAsRead.js";
 import { useSendMessage } from "../hooks/useSendMessage.js";
 import socket from "../services/socket.js";
+import {
+  copyToClipboard,
+  scrollToBottom,
+  createFilePreview,
+} from "../utils/helpers.js";
+import FileUpload from "./FileUpload.jsx";
 
 export default function Chat({ friendId, userId }) {
   const [messages, setMessages] = useState([]);
@@ -21,7 +25,306 @@ export default function Chat({ friendId, userId }) {
   const scrollTimeoutRef = useRef(null);
   const [sendimage, setSendImage] = useState(null);
 
-  const { backendUrl, token } = useContext(GlobalContext);
+  const loadMessages = useCallback(
+    async (pageNum, prevHeight) => {
+      if (loading) return;
+      setLoading(true);
+      try {
+        const res = await getMessages(friendId, pageNum + 1, limit);
+
+        console.log("Messages API response:", res);
+
+        if (res.success) {
+          if (res.messages.length === 0) {
+            setHasMore(false);
+            return;
+          }
+
+          if (pageNum === 0) {
+            setMessages(res.messages);
+            setTimeout(() => {
+              scrollToBottom(chatBoxRef.current, false);
+            }, 0);
+          } else {
+            setMessages((prev) => {
+              const existingIds = new Set(prev.map((msg) => msg._id || msg.id));
+              const newMessages = res.messages.filter(
+                (msg) => !existingIds.has(msg._id || msg.id)
+              );
+              return [...newMessages, ...prev];
+            });
+            setTimeout(() => {
+              if (chatBoxRef.current) {
+                chatBoxRef.current.scrollTop =
+                  chatBoxRef.current.scrollHeight - prevHeight;
+              }
+            }, 0);
+          }
+        } else {
+          console.error("Failed to load messages:", res.message);
+          toast.error("Failed to load messages");
+        }
+      } catch (err) {
+        console.error("Error loading messages:", err);
+        toast.error("Failed to load messages");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [friendId, limit, loading]
+  );
+  const handleCopyMessage = async (messageContent) => {
+    if (!messageContent) {
+      toast.error("No message content to copy");
+      setMessageidDropdown(null);
+      return;
+    }
+
+    const success = await copyToClipboard(messageContent);
+    if (success) {
+      toast.success("Message copied to clipboard");
+    } else {
+      toast.error("Failed to copy message");
+    }
+    setMessageidDropdown(null);
+  };
+  const handleScroll = useCallback(() => {
+    if (scrollTimeoutRef.current) {
+      clearTimeout(scrollTimeoutRef.current);
+    }
+    scrollTimeoutRef.current = setTimeout(() => {
+      if (!chatBoxRef.current || loading || !hasMore) return;
+
+      const scrollTop = chatBoxRef.current.scrollTop;
+      if (scrollTop <= 50) {
+        const prevHeight = chatBoxRef.current.scrollHeight;
+        setPage((currentPage) => {
+          const newPage = currentPage + 1;
+          loadMessages(newPage, prevHeight);
+          return newPage;
+        });
+      }
+    }, 150);
+  }, [loading, hasMore, loadMessages]);
+  const handleDeleteMessage = async (messageId) => {
+    try {
+      const success = await deleteMessage(messageId);
+
+      if (success) {
+        toast.success("Message deleted successfully");
+        setMessageidDropdown(null);
+        setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
+      } else {
+        toast.error("Failed to delete message");
+      }
+    } catch (error) {
+      console.error("Error deleting message:", error);
+      toast.error("Failed to delete message");
+    }
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+  const handleSendMessage = () => {
+    if (NewMessages.trim() || sendimage) {
+      const trimmedMessage = NewMessages.trim();
+
+      // Create optimistic message object
+      const optimisticMessage = {
+        _id: `temp-${Date.now()}`, // Temporary ID
+        content: trimmedMessage,
+        image: sendimage ? createFilePreview(sendimage) : null,
+        sender: userId,
+        receiver: friendId,
+        createdAt: new Date().toISOString(),
+        isRead: false,
+        status: "sending", // Mark as sending
+      };
+
+      // Add message to UI immediately (optimistic UI)
+      setMessages((prev) => [...prev, optimisticMessage]);
+
+      // Clear input immediately
+      setNewMessages("");
+      setSendImage(null);
+
+      // Auto scroll to bottom immediately
+      setTimeout(() => {
+        scrollToBottom(chatBoxRef.current, true);
+      }, 100);
+
+      // Send message with clean handlers
+      sendMessageMutation.mutate(
+        {
+          receiverId: friendId,
+          content: trimmedMessage,
+          image: sendimage,
+        },
+        {
+          onSuccess: (data) => handleSendSuccess(data, optimisticMessage),
+          onError: (error) => handleSendError(error, optimisticMessage),
+        }
+      );
+    }
+  };
+
+  // Separate handler for successful message sending
+  const handleSendSuccess = (data, optimisticMessage) => {
+    console.log("Send message API response:", data);
+
+    setMessages((prev) => {
+      const updatedMessages = prev.map((msg) => {
+        if (msg._id === optimisticMessage._id) {
+          console.log(
+            "Replacing optimistic message with server response:",
+            data.message
+          );
+          return { ...data.message, status: "sent" };
+        }
+        return msg;
+      });
+      console.log("Messages after replacement:", updatedMessages);
+      return updatedMessages;
+    });
+
+    console.log("Message sent successfully:", data);
+  };
+
+  // Separate handler for failed message sending
+  const handleSendError = (error, optimisticMessage) => {
+    setMessages((prev) =>
+      prev.map((msg) => {
+        if (msg._id === optimisticMessage._id) {
+          return { ...msg, status: "failed" };
+        }
+        return msg;
+      })
+    );
+
+    toast.error("Failed to send message");
+    console.error("Send message error:", error);
+  };
+
+  // Handler for retrying failed messages
+  const handleRetryMessage = (msg) => {
+    // Mark message as sending
+    const retryMessage = { ...msg, status: "sending" };
+    setMessages((prev) =>
+      prev.map((m) => (m._id === msg._id ? retryMessage : m))
+    );
+
+    // Retry sending with clean handlers
+    sendMessageMutation.mutate(
+      {
+        receiverId: friendId,
+        content: msg.content,
+        image: null, // Cannot retry image messages easily
+      },
+      {
+        onSuccess: (data) => handleRetrySuccess(data, msg._id),
+        onError: () => handleRetryError(msg._id),
+      }
+    );
+  };
+
+  // Handler for successful retry
+  const handleRetrySuccess = (data, messageId) => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m._id === messageId ? { ...data.message, status: "sent" } : m
+      )
+    );
+  };
+
+  // Handler for failed retry
+  const handleRetryError = (messageId) => {
+    setMessages((prev) =>
+      prev.map((m) => (m._id === messageId ? { ...m, status: "failed" } : m))
+    );
+  };
+
+  useEffect(() => {
+    socket.on("newMessage", (message) => {
+      console.log("Received socket message:", message);
+
+      // Check with both possible property names for compatibility
+      const messageSenderId = message.senderId || message.sender;
+      const messageReceiverId = message.receiverId || message.receiver;
+
+      // Don't add messages that the current user sent (they're already added via optimistic UI)
+      if (messageSenderId === userId) {
+        console.log("Skipping own message from socket to prevent duplicate");
+        return;
+      }
+
+      // Only add message if it's from this friend to current user
+      if (messageSenderId === friendId && messageReceiverId === userId) {
+        setMessages((prev) => {
+          // Check if this message already exists (to prevent duplicates)
+          const existingMessage = prev.find(
+            (msg) =>
+              msg._id === message._id ||
+              (msg.content === message.content &&
+                (msg.sender === messageSenderId ||
+                  msg.senderId === messageSenderId) &&
+                Math.abs(
+                  new Date(msg.createdAt) - new Date(message.createdAt)
+                ) < 2000) // Within 2 seconds
+          );
+
+          if (existingMessage) {
+            console.log("Message already exists, skipping duplicate:", message);
+            return prev;
+          }
+
+          console.log("Adding new message from friend:", message);
+          return [...prev, message];
+        });
+
+        // Auto-scroll to bottom for new messages
+        setTimeout(() => {
+          if (chatBoxRef.current) {
+            const isNearBottom =
+              chatBoxRef.current.scrollHeight - chatBoxRef.current.scrollTop <
+              chatBoxRef.current.clientHeight + 100;
+
+            if (isNearBottom) {
+              scrollToBottom(chatBoxRef.current, true);
+            }
+          }
+        }, 100);
+      }
+    });
+
+    return () => {
+      socket.off("newMessage");
+    };
+  }, [friendId]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    socket.on("messageDeleted", (messageId) => {
+      console.log("Message deleted:", messageId);
+      setMessages((prev) =>
+        prev.filter((msg) => msg._id !== messageId.messageId)
+      );
+    });
+
+    return () => {
+      socket.off("messageDeleted");
+    };
+  }, []);
 
   useEffect(() => {
     setMessages([]);
@@ -70,257 +373,7 @@ export default function Chat({ friendId, userId }) {
       socket.off("chatCleared", handleChatCleared);
     };
   }, [friendId, userId]); // Add userId to dependencies
-  const loadMessages = useCallback(
-    async (pageNum, prevHeight) => {
-      if (loading) return;
-      setLoading(true);
-      try {
-        const res = await axios.get(
-          `${backendUrl}/api/messages/${friendId}?page=${pageNum}&limit=${limit}`,
-          { headers: { token } }
-        );
 
-        if (res.data.success) {
-          if (res.data.messages.length === 0) {
-            setHasMore(false);
-            return;
-          }
-
-          if (pageNum === 0) {
-            setMessages(res.data.messages);
-            setTimeout(() => {
-              chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
-            }, 0);
-          } else {
-            setMessages((prev) => {
-              const existingIds = new Set(prev.map((msg) => msg._id || msg.id));
-              const newMessages = res.data.messages.filter(
-                (msg) => !existingIds.has(msg._id || msg.id)
-              );
-              return [...newMessages, ...prev];
-            });
-            setTimeout(() => {
-              chatBoxRef.current.scrollTop =
-                chatBoxRef.current.scrollHeight - prevHeight;
-            }, 0);
-          }
-        }
-      } catch (err) {
-        console.error("Error loading messages:", err);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [backendUrl, friendId, token, limit, loading]
-  );
-  const handleCopyMessage = (messageContent) => {
-    if (!messageContent) {
-      toast.error("No message content to copy");
-      setMessageidDropdown(null);
-      return;
-    }
-
-    navigator.clipboard.writeText(messageContent).then(
-      () => {
-        toast.success("Message copied to clipboard");
-        setMessageidDropdown(null);
-      },
-      () => {
-        toast.error("Failed to copy message");
-      }
-    );
-  };
-  const handleScroll = useCallback(() => {
-    if (scrollTimeoutRef.current) {
-      clearTimeout(scrollTimeoutRef.current);
-    }
-    scrollTimeoutRef.current = setTimeout(() => {
-      if (!chatBoxRef.current || loading || !hasMore) return;
-
-      const scrollTop = chatBoxRef.current.scrollTop;
-      if (scrollTop <= 50) {
-        const prevHeight = chatBoxRef.current.scrollHeight;
-        setPage((currentPage) => {
-          const newPage = currentPage + 1;
-          loadMessages(newPage, prevHeight);
-          return newPage;
-        });
-      }
-    }, 150);
-  }, [loading, hasMore, loadMessages]);
-  const handleDeleteMessage = async (messageId) => {
-    try {
-      const responce = await axios.delete(
-        `${backendUrl}/api/messages/deletemessage`,
-        {
-          headers: { token },
-          data: { messageId },
-        }
-      );
-
-      if (responce.data.success) {
-        toast.success("Message deleted successfully");
-        setMessageidDropdown(null);
-        setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
-      } else {
-        toast.error("Failed to delete message");
-      }
-    } catch (error) {
-      console.error("Error deleting message:", error);
-      toast.error("Failed to delete message");
-    }
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
-    }
-  };
-  const handleSendMessage = () => {
-    if (NewMessages.trim() || sendimage) {
-      const trimmedMessage = NewMessages.trim();
-
-      // Create optimistic message object
-      const optimisticMessage = {
-        _id: `temp-${Date.now()}`, // Temporary ID
-        content: trimmedMessage,
-        image: sendimage ? URL.createObjectURL(sendimage) : null,
-        sender: userId,
-        receiver: friendId,
-        createdAt: new Date().toISOString(),
-        isRead: false,
-        status: "sending", // Mark as sending
-      };
-
-      // Add message to UI immediately (optimistic UI)
-      setMessages((prev) => [...prev, optimisticMessage]);
-
-      // Clear input immediately
-      setNewMessages("");
-      setSendImage(null);
-
-      // Auto scroll to bottom immediately
-      setTimeout(() => {
-        if (chatBoxRef.current) {
-          chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
-        }
-      }, 100);
-
-      sendMessageMutation.mutate(
-        {
-          receiverId: friendId,
-          content: trimmedMessage,
-          image: sendimage,
-        },
-        {
-          onSuccess: (data) => {
-            // Replace optimistic message with real message from server
-            setMessages((prev) =>
-              prev.map((msg) => {
-                if (msg._id === optimisticMessage._id) {
-                  console.log(
-                    "Replacing optimistic message with server response:",
-                    data.message
-                  );
-                  return { ...data.message, status: "sent" };
-                }
-                return msg;
-              })
-            );
-            console.log("Message sent successfully:", data);
-          },
-          onError: (error) => {
-            // Mark message as failed instead of removing it
-            setMessages((prev) =>
-              prev.map((msg) => {
-                if (msg._id === optimisticMessage._id) {
-                  return { ...msg, status: "failed" };
-                }
-                return msg;
-              })
-            );
-            toast.error("Failed to send message");
-            console.error("Send message error:", error);
-          },
-        }
-      );
-    }
-  };
-
-  useEffect(() => {
-    socket.on("newMessage", (message) => {
-      console.log("Received message:", message);
-
-      // Check with both possible property names for compatibility
-      const messageSenderId = message.senderId || message.sender;
-      const messageReceiverId = message.receiverId || message.receiver;
-      console.log("Message sender ID:", messageSenderId);
-      console.log("Message receiver ID:", messageReceiverId);
-      // Only add message if it's for this chat (either sent to or received from this friend)
-      if (messageSenderId === friendId || messageReceiverId === friendId) {
-        setMessages((prev) => {
-          // Check if this message already exists (to prevent duplicates)
-          const existingMessage = prev.find(
-            (msg) =>
-              msg._id === message._id ||
-              (msg.content === message.content &&
-                msg.sender === message.sender &&
-                Math.abs(
-                  new Date(msg.createdAt) - new Date(message.createdAt)
-                ) < 1000) // Within 1 second
-          );
-
-          if (existingMessage) {
-            console.log("Message already exists, skipping duplicate");
-            return prev;
-          }
-
-          return [...prev, message];
-        });
-
-        console.log("Message added to chat:", message);
-
-        // Auto-scroll to bottom for new messages
-        setTimeout(() => {
-          if (chatBoxRef.current) {
-            const isNearBottom =
-              chatBoxRef.current.scrollHeight - chatBoxRef.current.scrollTop <
-              chatBoxRef.current.clientHeight + 100;
-
-            if (isNearBottom) {
-              chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
-            }
-          }
-        }, 100);
-      }
-    });
-
-    return () => {
-      socket.off("newMessage");
-    };
-  }, [friendId]);
-
-  useEffect(() => {
-    return () => {
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    socket.on("messageDeleted", (messageId) => {
-      console.log("Message deleted:", messageId);
-      setMessages((prev) =>
-        prev.filter((msg) => msg._id !== messageId.messageId)
-      );
-    });
-
-    return () => {
-      socket.off("messageDeleted");
-    };
-  }, []);
   return (
     <div className="flex flex-col h-full bg-white">
       {/* Messages Container */}
@@ -371,49 +424,7 @@ export default function Chat({ friendId, userId }) {
                             <span
                               className="cursor-pointer hover:opacity-100"
                               title="Click to retry"
-                              onClick={() => {
-                                // Retry sending failed message
-                                const retryMessage = {
-                                  ...msg,
-                                  status: "sending",
-                                };
-                                setMessages((prev) =>
-                                  prev.map((m) =>
-                                    m._id === msg._id ? retryMessage : m
-                                  )
-                                );
-
-                                sendMessageMutation.mutate(
-                                  {
-                                    receiverId: friendId,
-                                    content: msg.content,
-                                    image: null, // Cannot retry image messages easily
-                                  },
-                                  {
-                                    onSuccess: (data) => {
-                                      setMessages((prev) =>
-                                        prev.map((m) =>
-                                          m._id === msg._id
-                                            ? {
-                                                ...data.message,
-                                                status: "sent",
-                                              }
-                                            : m
-                                        )
-                                      );
-                                    },
-                                    onError: () => {
-                                      setMessages((prev) =>
-                                        prev.map((m) =>
-                                          m._id === msg._id
-                                            ? { ...m, status: "failed" }
-                                            : m
-                                        )
-                                      );
-                                    },
-                                  }
-                                );
-                              }}
+                              onClick={() => handleRetryMessage(msg)}
                             >
                               ❌
                             </span>
@@ -483,87 +494,24 @@ export default function Chat({ friendId, userId }) {
 
       {/* Message Input - Fixed at bottom */}
       <div className="bg-white px-4 py-3 border-t border-gray-200 flex-shrink-0">
-        {/* Image Preview */}
-        {sendimage && (
-          <div className="mb-3 flex items-center justify-between bg-gray-50 p-3 rounded-lg">
-            <div className="flex items-center space-x-3">
-              <img
-                src={URL.createObjectURL(sendimage)}
-                alt="Preview"
-                className="w-16 h-16 object-cover rounded-lg"
-              />
-              <span className="text-sm text-gray-600">{sendimage.name}</span>
-            </div>
-            <button
-              onClick={() => setSendImage(null)}
-              className="text-red-500 hover:text-red-700 p-1"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </button>
-          </div>
-        )}
+        {/* File Upload with Preview */}
+        <FileUpload
+          onFileSelect={setSendImage}
+          onFileRemove={() => setSendImage(null)}
+          selectedFile={sendimage}
+          accept="image/*"
+          maxSizeMB={10}
+          compressionOptions={{
+            maxSizeMB: 1,
+            maxWidthOrHeight: 1280,
+            useWebWorker: true,
+          }}
+          className="mb-3"
+          showPreview={true}
+          previewSize="w-16 h-16"
+        />
 
         <div className="flex items-center space-x-3">
-          <input
-            type="file"
-            accept="image/*"
-            onChange={async (e) => {
-              const file = e.target.files[0];
-              if (file) {
-                // Validate file size (max 10MB)
-                if (file.size > 10 * 1024 * 1024) {
-                  alert("Image size should be less than 10MB");
-                  return;
-                }
-                try {
-                  // Compress image before sending
-                  const compressedFile = await imageCompression(file, {
-                    maxSizeMB: 1,
-                    maxWidthOrHeight: 1280,
-                    useWebWorker: true,
-                  });
-                  setSendImage(compressedFile);
-                  console.log("Selected image (compressed):", compressedFile);
-                } catch (err) {
-                  console.error("Image compression failed:", err);
-                  setSendImage(file); // fallback to original
-                }
-              }
-            }}
-            className="hidden"
-            id="imageUpload"
-          />
-          <label
-            htmlFor="imageUpload"
-            className="cursor-pointer bg-gray-200 p-2 rounded-full hover:bg-gray-300 transition-colors"
-          >
-            <svg
-              className="w-5 h-5 text-gray-600"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-              />
-            </svg>
-          </label>
-
           <input
             type="text"
             value={NewMessages}

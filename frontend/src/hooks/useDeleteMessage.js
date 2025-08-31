@@ -1,24 +1,14 @@
-import { useContext } from "react";
-import { GlobalContext } from "../contexts/GlobalContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { deleteMessage } from "../api/messagesApi";
 
 export const useDeleteMessage = () => {
-  const { backendUrl, token } = useContext(GlobalContext);
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (messageId) => {
-
       try {
-        const { data } = await axios.delete(
-          `${backendUrl}/api/messages/deletemessage`,
-          {
-            headers: { token },
-            data: { messageId },
-          }
-        );
-        return data;
+        const result = await deleteMessage(messageId);
+        return result;
       } catch (error) {
         console.error(
           "Delete message error:",
@@ -28,7 +18,6 @@ export const useDeleteMessage = () => {
       }
     },
     onSuccess: (data, messageId) => {
- 
       queryClient.invalidateQueries(["messages"]);
     },
     onError: (error) => {

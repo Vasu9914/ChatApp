@@ -1,6 +1,6 @@
-import React from "react";
+import { formatMessageDate, getInitials } from "../utils/helpers.js";
 
-const ProfilePreview = ({ userData, isPreview = false }) => {
+const ProfilePreview = ({ userData }) => {
   if (!userData) return null;
 
   return (
@@ -26,7 +26,7 @@ const ProfilePreview = ({ userData, isPreview = false }) => {
           ) : (
             <div className="w-full h-full flex items-center justify-center text-gray-500 bg-gradient-to-br from-blue-100 to-purple-100">
               <span className="text-2xl font-bold text-gray-700">
-                {userData.name ? userData.name.charAt(0).toUpperCase() : "U"}
+                {getInitials(userData.name)}
               </span>
             </div>
           )}
@@ -56,7 +56,7 @@ const ProfilePreview = ({ userData, isPreview = false }) => {
       {userData.createdAt && (
         <div className="mt-3 pt-3 border-t border-gray-100">
           <p className="text-xs text-gray-500 text-center">
-            Member since {new Date(userData.createdAt).toLocaleDateString()}
+            Member since {formatMessageDate(userData.createdAt)}
           </p>
         </div>
       )}

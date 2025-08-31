@@ -150,4 +150,3 @@ export const scrollToBottom = (element, smooth = true) => {
     behavior: smooth ? "smooth" : "auto",
   });
 };
-

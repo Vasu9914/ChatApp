@@ -1,35 +1,16 @@
 // hooks/useAddFriend.js
-import { useContext } from "react";
-import { GlobalContext } from "../contexts/GlobalContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { addFriend } from "../api/friendApi";
 
 export const useAddFriend = () => {
-  const { backendUrl, token } = useContext(GlobalContext);
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ email }) => {
-      if (!token) {
-        throw new Error(
-          "Authentication token is missing. Please log in again."
-        );
-      }
-
       try {
-    
-        const { data } = await axios.post(
-          `${backendUrl}/api/user/addFriend`,
-          { email },
-          {
-            headers: {
-              token: token,
-              "Content-Type": "application/json",
-            },
-          }
-        );
-        console.log("Add friend response:", data);
-        return data;
+        const result = await addFriend(email);
+        console.log("Add friend response:", result);
+        return result;
       } catch (error) {
         console.error(
           "Add friend API error:",
