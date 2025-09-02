@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { deleteMessage, getMessages } from "../api/messagesApi.js";
 import { useMarkAsRead } from "./useMarkAsRead.js";
 import { useSendMessage } from "./useSendMessage.js";
 import socket from "../services/socket.js";
+import { UserContext } from "../contexts/UserContext.jsx";
 import {
   copyToClipboard,
   scrollToBottom,
@@ -11,6 +12,11 @@ import {
 } from "../utils/helpers.js";
 
 export default function useChatMessages(friendId, userId) {
+
+
+  
+  const { userData } = useContext(UserContext);
+
   const [messages, setMessages] = useState([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -111,7 +117,18 @@ export default function useChatMessages(friendId, userId) {
 
   // Send message
   const sendMessage = () => {
+
+    
+
     if (newMessage.trim() || sendImage) {
+
+
+      console.log("userData in sendMessage:", userData);
+      if(userData.blockedUsers.includes(friendId)) {
+        toast.error("You have blocked this user");
+        return;
+      }
+
       const optimistic = {
         _id: `temp-${Date.now()}`,
         content: newMessage.trim(),
@@ -140,10 +157,11 @@ export default function useChatMessages(friendId, userId) {
             );
           },
           onError: () => {
+            
             setMessages((prev) =>
               prev.map((msg) =>
                 msg._id === optimistic._id
-                  ? { ...msg, status: "failed" }
+                  ? {}
                   : msg
               )
             );

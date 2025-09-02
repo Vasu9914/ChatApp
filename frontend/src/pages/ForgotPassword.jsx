@@ -17,6 +17,8 @@ const ForgotPassword = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    console.log("enter email " , email);
     if (!email.trim()) {
       setIsValidEmail(false);
       toast.error("Please enter your email address");
@@ -31,9 +33,11 @@ const ForgotPassword = () => {
     }
     setIsLoading(true);
     try {
-      const responce = await axios.post(`${backendUrl}/api/otp/send-otp`, {
+      const responce = await axios.post(`${backendUrl}/api/otp/forgot-password`, {
         email,
       });
+
+      console.log("responce from send otp ", responce);
       if (responce.data.success) {
         toast.success("OTP sent successfully!");
         localStorage.setItem("email", email);

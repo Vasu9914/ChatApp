@@ -38,7 +38,6 @@ const UserContextProvider = ({ children }) => {
       getUserData();
     } else {
       setUserData(null);
-      navigate("/login");
     }
   }, [token]);
 
@@ -77,6 +76,7 @@ const UserContextProvider = ({ children }) => {
       const { message, userId, email } = data;
       setUserData(null);
       setToken(null);
+      navigate("/login");
       toast.success(message);
     });
 
