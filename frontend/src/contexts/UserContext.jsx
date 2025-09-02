@@ -12,7 +12,7 @@ const UserContextProvider = ({ children }) => {
 
   const [friendData, setFriendData] = useState([]);
 
-  const { token, setToken } = useContext(GlobalContext);
+  const { token, setToken, navigate } = useContext(GlobalContext);
 
   // Fetch user data
   const getUserData = async () => {
@@ -36,6 +36,9 @@ const UserContextProvider = ({ children }) => {
   useEffect(() => {
     if (token) {
       getUserData();
+    } else {
+      setUserData(null);
+      navigate("/login");
     }
   }, [token]);
 
@@ -84,6 +87,8 @@ const UserContextProvider = ({ children }) => {
       socket.off("passwordReset");
     };
   }, []);
+
+
 
   const value = {
     userData,

@@ -17,12 +17,6 @@ const GlobalContextProvider = ({ children }) => {
     }
   }, [token]);
 
-  // redirect only once on mount or when token changes
-  useEffect(() => {
-    if (!token) {
-      navigate("/login");
-    } 
-  }, [token, navigate]);
 
   const value = {
     backendUrl,
