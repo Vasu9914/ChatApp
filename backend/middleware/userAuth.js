@@ -24,6 +24,21 @@ const userAuth = async (req, res, next) => {
       });
     }
 
+
+    if (user.tokenVersion !== decoded.tokenVersion) {
+      const io = req.app.get("io");
+      io.to(user._id.toString()).emit("passwordReset", {
+        message: "Your password is Changed ",
+        userId: user._id,
+        email: user.email,
+      });
+
+      return res.status(401).json({
+        success: false,
+        message: "Token is invalid. Please log in again.",
+      });
+    }
+
     req.user = user;
     next();
   } catch (error) {

@@ -19,7 +19,7 @@ const App = () => {
         <Route path="/verify-otp" element={<VerifyOTP />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         {/* ✅ Added Dashboard route */}
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/" element={<Dashboard />} />
         <Route path="/profile" element={<Profile />} />{" "}  
         {/* ✅ Added Profile route */}
       </Routes>

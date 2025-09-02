@@ -44,6 +44,10 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false, // true if user is online
     },
+    tokenVersion: {
+      type: Number,
+      default: 1,
+    },
   },
   { timestamps: true }
 );

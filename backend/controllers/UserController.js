@@ -29,6 +29,7 @@ const SignUp = async (req, res) => {
       {
         id: newUser._id,
         email: newUser.email,
+        tokenVersion: 1
       },
       process.env.JWT_SECRET
     );
@@ -66,7 +67,10 @@ const Login = async (req, res) => {
 
     await userModel.updateOne(
       { _id: user._id },
-      { isOnline: true, lastSeen: Date.now() }
+      {
+        isOnline: true, lastSeen: Date.now(),
+        tokenVersion: 1
+      }
     );
 
     // Set user as online in Redis
@@ -80,6 +84,7 @@ const Login = async (req, res) => {
       {
         id: user._id,
         email: user.email,
+        tokenVersion: 1
       },
       process.env.JWT_SECRET
     );

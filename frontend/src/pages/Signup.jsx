@@ -22,7 +22,7 @@ const Signup = () => {
   // Redirect if user is already logged in
   useEffect(() => {
     if (token) {
-      navigate("/dashboard");
+      navigate("/");
     }
   }, [token, navigate]);
 
@@ -50,7 +50,7 @@ const Signup = () => {
         setToken(response.token);
         localStorage.setItem("token", response.token);
         toast.success("Signup successful");
-        navigate("/dashboard");
+        navigate("/");
       } else {
         toast.error(response.message || "Signup failed");
       }

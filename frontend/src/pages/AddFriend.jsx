@@ -43,7 +43,7 @@ const AddFriend = () => {
           setEmail("");
           // Optionally navigate back to dashboard
           setTimeout(() => {
-            navigate("/dashboard");
+            navigate("/");
           }, 2000);
         },
         onError: (error) => {
@@ -217,7 +217,7 @@ const AddFriend = () => {
 
           <div className="mt-6">
             <button
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate("/")}
               className="w-full flex justify-center py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-200"
             >
               <svg

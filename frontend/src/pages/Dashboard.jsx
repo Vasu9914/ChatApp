@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { blockFriend, unblockFriend } from "../api/friendApi.js";
+import { blockFriend, getOnlineStatus, unblockFriend } from "../api/friendApi.js";
 import { clearChat as clearChatAPI } from "../api/messagesApi.js";
 import AddFriendModal from "../components/AddFriendModal.jsx";
 import Chat from "../components/Chat.jsx";
@@ -12,8 +12,6 @@ import { useMarkAsRead } from "../hooks/useMarkAsRead.js";
 import { useSendMessage } from "../hooks/useSendMessage.js";
 import useSocketStatus from "../hooks/useSocketStatus.js";
 import socket from "../services/socket.js";
-import { formatMessageDate } from "../utils/helpers.js";
-import { getOnlineStatus } from "../api/friendApi.js";
 const Dashboard = () => {
   const { friendData, userData, isLoadingFriends, setUserData } =
     useContext(UserContext);
@@ -66,7 +64,7 @@ const Dashboard = () => {
     deleteFriendMutation.mutate(friendId, {
       onSuccess: () => {
         setSelectedFriend(null);
-        navigate("/dashboard");
+        navigate("/");
       },
       onError: (error) => {
         console.error("Delete friend error:", error);

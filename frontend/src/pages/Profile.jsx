@@ -70,7 +70,7 @@ const Profile = () => {
     if (result.success) {
       setIsEditing(false);
       setAvatar(null);
-      navigate("/dashboard");
+      navigate("/");
     }
   };
 

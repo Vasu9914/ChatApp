@@ -73,7 +73,8 @@ const UserContextProvider = ({ children }) => {
     });
 
     socket.on("passwordReset", (data) => {
-      const { message, userId, email } = data;
+      console.log("passwordReset event received:", data);
+      const { message } = data;
       setUserData(null);
       setToken(null);
       navigate("/login");

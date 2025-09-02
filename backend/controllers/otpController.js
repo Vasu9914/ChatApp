@@ -73,6 +73,7 @@ const resetPassword = async (req, res) => {
 
     // store the new password  simple
     user.password = newPassword;
+    user.tokenVersion += 1; // Invalidate existing tokens
     await user.save();
 
     io.to(user._id.toString()).emit("passwordReset", {
