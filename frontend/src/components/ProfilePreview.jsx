@@ -38,22 +38,22 @@ const ProfilePreview = ({ userData }) => {
             <h4 className="text-lg font-semibold text-gray-800 truncate">
               {userData.name || "Unknown User"}
             </h4>
-            {userData.isOnline && (
+            {userData?.isOnline && (
               <span className="w-3 h-3 bg-green-500 rounded-full flex-shrink-0"></span>
             )}
           </div>
 
           <p className="text-sm text-gray-600 truncate mb-1">
-            {userData.email || "No email"}
+            {userData?.email || "No email"}
           </p>
 
           <p className="text-xs text-gray-500 italic">
-            {userData.status || "No status message"}
+            {userData?.status || "No status message"}
           </p>
         </div>
       </div>
 
-      {userData.createdAt && (
+      {userData?.createdAt && (
         <div className="mt-3 pt-3 border-t border-gray-100">
           <p className="text-xs text-gray-500 text-center">
             Member since {formatMessageDate(userData.createdAt)}

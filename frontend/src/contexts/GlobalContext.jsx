@@ -21,7 +21,7 @@ const GlobalContextProvider = ({ children }) => {
   useEffect(() => {
     if (!token) {
       navigate("/login");
-    }
+    } 
   }, [token, navigate]);
 
   const value = {

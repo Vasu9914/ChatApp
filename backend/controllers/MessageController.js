@@ -102,14 +102,6 @@ const sendMessage = async (req, res) => {
       JSON.stringify(content ? { content } : { image: imageUrl })
     );
 
-    // Update unread count
-    const countKey = `user:${receiverId}:unreadCountFrom:${senderId}`;
-    const currentCount = await redisClient.get(countKey);
-    if (!currentCount) {
-      await redisClient.set(countKey, 1);
-    } else {
-      await redisClient.incr(countKey);
-    }
 
     return res.status(201).json({ success: true, message: newMessage });
   } catch (error) {

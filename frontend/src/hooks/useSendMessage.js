@@ -10,10 +10,9 @@ export const useSendMessage = () => {
     mutationFn: async ({ receiverId, content, image }) => {
       try {
         const result = await sendMessage({ receiverId, content, image });
-        console.log("✅ Message sent successfully:", result);
         return result;
       } catch (error) {
-        // Log full error response for debugging
+
         if (error.response) {
           toast.error(error.response.data.message || "Failed to send message");
         } else {

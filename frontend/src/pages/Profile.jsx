@@ -3,7 +3,7 @@ import { UserContext } from "../contexts/UserContext";
 import { useUpdateProfile } from "../hooks/useUpdateProfile";
 import { toast } from "react-toastify";
 import { GlobalContext } from "../contexts/GlobalContext";
-import { formatMessageDate, getInitials } from "../utils/helpers.js";
+import { getInitials } from "../utils/helpers.js";
 
 const Profile = () => {
   const { userData } = useContext(UserContext);

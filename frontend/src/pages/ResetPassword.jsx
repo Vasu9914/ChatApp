@@ -2,12 +2,12 @@ import React, { useState, useContext } from "react";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
-import { UserContext } from "../contexts/UserContext";
+
 import { Link } from "react-router-dom";
 
 const ResetPassword = () => {
   const { backendUrl, token, navigate } = useContext(GlobalContext);
-  const { userData } = useContext(UserContext);
+  
 
   const [resetPassword, setResetPassword] = useState({
     newPassword: "",

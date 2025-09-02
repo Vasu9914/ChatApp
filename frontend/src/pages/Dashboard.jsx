@@ -15,11 +15,11 @@ import socket from "../services/socket.js";
 import { formatMessageDate } from "../utils/helpers.js";
 import { getOnlineStatus } from "../api/friendApi.js";
 const Dashboard = () => {
-  const { friendData, setFriendData, userData, isLoadingFriends, setUserData } =
+  const { friendData, userData, isLoadingFriends, setUserData } =
     useContext(UserContext);
   console.log("FriendData ", friendData);
 
-  const { navigate, token } = useContext(GlobalContext);
+  const { navigate } = useContext(GlobalContext);
   const queryClient = useQueryClient();
 
   useSocketStatus();
@@ -419,7 +419,7 @@ const Dashboard = () => {
                       ) : OnlineStatus ? (
                         "Online"
                       ) : (
-                        `Last seen: ${formatMessageDate(lastSeen)}`
+                        "Offline"
                       )}
                     </span>
                   </p>

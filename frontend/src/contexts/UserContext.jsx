@@ -12,7 +12,7 @@ const UserContextProvider = ({ children }) => {
 
   const [friendData, setFriendData] = useState([]);
 
-  const { token, navigate, setToken } = useContext(GlobalContext);
+  const { token, setToken } = useContext(GlobalContext);
 
   // Fetch user data
   const getUserData = async () => {

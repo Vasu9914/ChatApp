@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 const VerifyOTP = () => {
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const { backendUrl, token, setToken, navigate } = useContext(GlobalContext);
+  const { backendUrl, token, navigate } = useContext(GlobalContext);
 
   const handleSubmit = (e) => {
     e.preventDefault();

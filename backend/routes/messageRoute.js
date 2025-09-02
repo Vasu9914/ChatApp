@@ -1,15 +1,15 @@
+import express from "express";
 import {
-  sendMessage,
-  getMessages,
-  markMessagesAsRead,
+  clearChat,
   deleteMessage,
   editMessage,
-  clearChat,
-  getLastMessage
+  getLastMessage,
+  getMessages,
+  markMessagesAsRead,
+  sendMessage
 } from "../controllers/MessageController.js";
-import express from "express";
-import { userAuth } from "../middleware/userAuth.js";
 import upload from "../middleware/multer.js";
+import { userAuth } from "../middleware/userAuth.js";
 
 const messageRouter = express.Router();
 

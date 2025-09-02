@@ -127,6 +127,7 @@ export const copyToClipboard = async (text) => {
     return true;
   } catch (err) {
     // Fallback for older browsers
+    console.log("err", err);
     const textArea = document.createElement("textarea");
     textArea.value = text;
     document.body.appendChild(textArea);
