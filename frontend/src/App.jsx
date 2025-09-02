@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router-dom"; // ✅ Added Route import
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import ForgotPassword from "./pages/ForgotPassword.jsx";
 import Login from "./pages/Login";
@@ -18,10 +19,24 @@ const App = () => {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/verify-otp" element={<VerifyOTP />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        {/* ✅ Added Dashboard route */}
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/profile" element={<Profile />} />{" "}  
-        {/* ✅ Added Profile route */}
+        <Route
+  path="/"
+  element={
+    <ProtectedRoute>
+      <Dashboard />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/profile"
+  element={
+    <ProtectedRoute>
+      <Profile />
+    </ProtectedRoute>
+  }
+/>
+
       </Routes>
 
       <ToastContainer
