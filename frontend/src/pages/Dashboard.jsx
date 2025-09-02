@@ -1,7 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { blockFriend, getOnlineStatus, unblockFriend } from "../api/friendApi.js";
+import {
+  blockFriend,
+  getOnlineStatus,
+  unblockFriend,
+} from "../api/friendApi.js";
 import { clearChat as clearChatAPI } from "../api/messagesApi.js";
 import AddFriendModal from "../components/AddFriendModal.jsx";
 import Chat from "../components/Chat.jsx";
@@ -15,6 +19,7 @@ import socket from "../services/socket.js";
 const Dashboard = () => {
   const { friendData, userData, isLoadingFriends, setUserData } =
     useContext(UserContext);
+  const { setToken } = useContext(GlobalContext);
   console.log("FriendData ", friendData);
 
   const { navigate } = useContext(GlobalContext);
@@ -273,6 +278,17 @@ const Dashboard = () => {
                   }}
                 >
                   Profile
+                </button>
+
+                <button
+                  className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                  onClick={() => {
+                    setIsAddOptionOpen(false);
+                    setToken(null);
+                    navigate("/login");
+                  }}
+                >
+                  Logout
                 </button>
               </div>
             )}

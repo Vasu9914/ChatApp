@@ -33,3 +33,4 @@ export const getOnlineStatus = async (friendId) => {
   });
   return res.data;
 };
+

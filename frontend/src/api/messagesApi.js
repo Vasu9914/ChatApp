@@ -55,3 +55,11 @@ export const clearChat = async (friendId) => {
   });
   return res.data;
 };
+
+
+export const getLastMessage = async (friendId) => {
+  const res = await axiosInstance.post(`/api/messages/lastmessage`, {
+    friendId,
+  });
+  return res.data;
+};

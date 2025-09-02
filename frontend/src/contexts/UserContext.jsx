@@ -32,6 +32,7 @@ const UserContextProvider = ({ children }) => {
     }
   };
 
+  
   // Get user data on token change
   useEffect(() => {
     if (token) {
@@ -88,8 +89,6 @@ const UserContextProvider = ({ children }) => {
       socket.off("passwordReset");
     };
   }, []);
-
-
 
   const value = {
     userData,

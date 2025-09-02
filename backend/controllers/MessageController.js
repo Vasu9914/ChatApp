@@ -252,7 +252,8 @@ const clearChat = async (req, res) => {
 
 const getLastMessage = async (req, res) => {
   try {
-    const { userId, friendId } = req.body;
+    const userId = req.user._id;
+    const { friendId } = req.body;
     const lastMessage = await redisClient.get(
       `user:${userId}:lastMessageFrom:${friendId}`
     );
