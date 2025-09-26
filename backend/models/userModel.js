@@ -28,6 +28,18 @@ const userSchema = new mongoose.Schema(
         ref: "User",
       },
     ],
+    pendingRequests: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+    sentRequests: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
     avatar: {
       type: String, // URL for profile photo
       default: "",

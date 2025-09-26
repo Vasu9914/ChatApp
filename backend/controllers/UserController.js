@@ -177,15 +177,21 @@ const AddFriend = async (req, res) => {
       });
     }
 
+    friend.pendingRequests = friend.pendingRequests.filter(
+      (id) => id.toString() !== user._id.toString()
+    );
+    user.sentRequests = user.sentRequests.filter(
+        (id) => id.toString() !== friend._id.toString()
+    );
     user.friends.push(friend._id);
-    await user.save();
+    friend.friends.push(user._id);
+    
 
-    // Add user to friend's friends list
-    // This ensures that the friend also has the user in their friends list
-    if (!friend.friends.includes(user._id)) {
-      friend.friends.push(user._id);
-      await friend.save();
-    }
+
+   await user.save();
+   await friend.save();
+
+    
 
     // Emit real-time events to both users
     console.log("Emitting friendAdded event to user:", userId);
@@ -212,7 +218,8 @@ const AddFriend = async (req, res) => {
         isOnline: user.isOnline,
         lastSeen: user.lastSeen,
       },
-    });
+    }
+  );
 
     res.status(200).json({
       success: true,
@@ -534,6 +541,59 @@ const getBlockedUsers = async (req, res) => {
   }
 };
 
+
+
+const sendRequest = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { email } = req.body;
+    console.log("userId:", userId);
+    console.log("friendEmail:", email);
+    const user = await userModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+    
+    if (user.sentRequests.includes(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend request already sent",
+      });
+    }
+
+    const friend = await userModel.findOne({ email });
+    console.log("friend:", friend);
+    if (!friend) {
+      return res.status(404).json({
+        success: false,
+        message: "Friend not found",
+      });
+    }
+
+    friend.pendingRequests.push(userId);
+    user.sentRequests.push(friend._id);
+    await friend.save();
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Friend request sent successfully",
+    });
+  } catch (error) {
+    console.error("Error sending friend request:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+
+  }
+}
+
+
+
 export {
   SignUp,
   Login,
@@ -547,4 +607,5 @@ export {
   blockUser,
   unblockUser,
   getBlockedUsers,
+  sendRequest
 };

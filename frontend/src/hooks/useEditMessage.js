@@ -1,21 +1,31 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { editMessage } from "../api/messagesApi";
 
 const useEditMessage = (messageId, initialText) => {
-  const queryClient = useQueryClient();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-  const mutation = useMutation({
-    mutationFn: async (newContent) => {
+  const mutate = async (newContent, { onSuccess, onError } = {}) => {
+    setIsLoading(true);
+    setError(null);
+    
+    try {
       const result = await editMessage(messageId, newContent);
+      setIsLoading(false);
+      if (onSuccess) onSuccess(result);
       return result;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(["messages"]);
-    },
-  });
+    } catch (err) {
+      setError(err);
+      setIsLoading(false);
+      if (onError) onError(err);
+      throw err;
+    }
+  };
 
   return {
-    ...mutation,
+    mutate,
+    isLoading,
+    error,
     initialText,
   };
 };

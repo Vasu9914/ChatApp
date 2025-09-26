@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import {
   blockFriend,
   getOnlineStatus,
   unblockFriend,
+  sendRequest
 } from "../api/friendApi.js";
 import { clearChat as clearChatAPI } from "../api/messagesApi.js";
 import AddFriendModal from "../components/AddFriendModal.jsx";
@@ -23,7 +23,6 @@ const Dashboard = () => {
   console.log("FriendData ", friendData);
 
   const { navigate } = useContext(GlobalContext);
-  const queryClient = useQueryClient();
 
   useSocketStatus();
 
@@ -51,7 +50,8 @@ const Dashboard = () => {
       const response = await clearChatAPI(selectedFriend._id);
       if (response.success) {
         toast.success("Chat cleared successfully");
-        queryClient.invalidateQueries(["messages", selectedFriend._id]);
+        // The socket event will handle clearing the messages in the UI
+        // No need for queryClient since we're removing React Query
       } else {
         toast.error(response.message || "Failed to clear chat");
       }
@@ -182,6 +182,9 @@ const Dashboard = () => {
     }
   };
 
+
+ 
+
   useEffect(() => {
     if (selectedFriend) {
       fetchOnlineStatus(selectedFriend._id);
@@ -289,6 +292,10 @@ const Dashboard = () => {
                   }}
                 >
                   Logout
+                </button>
+
+                <button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left">
+                  Pending Requests
                 </button>
               </div>
             )}
