@@ -95,13 +95,45 @@ const sendMessage = async (req, res) => {
     // Emit to receiver and sender
     io.to(receiverId.toString()).emit("newMessage", messageData);
     io.to(senderId.toString()).emit("newMessage", messageData);
+    console.log("Emitted newMessage to rooms:", receiverId, senderId);
 
-    // Save last message in Redis
-    await redisClient.set(
-      `user:${receiverId}:lastMessageFrom:${senderId}`,
-      JSON.stringify(content ? { content } : { image: imageUrl })
+
+
+    io.to(receiverId.toString()).emit("updatelastmessage", {
+      friendId: senderId.toString(), // Add the sender ID as friendId
+      content: content || "",
+      image: imageUrl || "",
+      timestamp: new Date().toISOString(),
+    });
+
+
+    console.log("Saved last message in Redis for user:", receiverId);
+    // Increment unread count in Redis
+    const unreadCountKey = `user:${receiverId}:unreadCounts`;
+    const currentUnreadCount = await redisClient.hGet(
+      unreadCountKey,
+      senderId.toString()
+    );
+    const newUnreadCount = currentUnreadCount
+      ? parseInt(currentUnreadCount) + 1
+      : 1;
+    await redisClient.hSet(
+      unreadCountKey,
+      senderId.toString(),
+      newUnreadCount.toString()
     );
 
+    const lastMessageKey = `user:${receiverId}:lastMessageFrom:${senderId}`;
+    await redisClient.hSet(lastMessageKey, {
+      content: content || "",
+      image: imageUrl || "",
+      timestamp: new Date().toISOString(),
+    });
+
+
+    console.log(
+      `Updated last message for user ${receiverId} from ${senderId}`
+    );
 
     return res.status(201).json({ success: true, message: newMessage });
   } catch (error) {
@@ -123,28 +155,16 @@ const markMessagesAsRead = async (req, res) => {
       { sender: friendId, receiver: userId, isRead: false },
       { $set: { isRead: true } }
     );
-    //also chnage lastseen of that friend
-    await userModel.findByIdAndUpdate(userId, {
-      lastSeen: new Date(),
-    });
 
-    //count unread
-    const unreadCount = await redisClient.get(
-      `user:${userId}:unreadCountFrom:${friendId}`
+    io.to(friendId).emit("messagesRead", { friendId, userId });
+
+    //clear in redis all of that friend count
+    await redisClient.hDel(`user:${userId}:unreadCounts`, friendId.toString());
+
+    console.log(
+      `Marked messages as read from ${friendId} to ${userId} and notified in room`
     );
-    console.log(`Unread count from ${friendId} to ${userId}: ${unreadCount}`);
-
-    const countKey = `user:${userId}:unreadCountFrom:${friendId}`;
-    await redisClient.set(countKey, 0);
-    // Get friend's socket ID from Redis
-    const friendSocketId = await redisClient.get(`user:${friendId}`);
-    console.log(`Friend's socket ID for ${friendId}: ${friendSocketId}`);
-    if (friendSocketId) {
-      // Send real-time event to friend
-      io.to(friendId).emit("messagesRead", { friendId, userId });
-    } else {
-      console.log(`Friend ${friendId} is offline, skipping emit.`);
-    }
+    
 
     return res.json({ success: true });
   } catch (err) {
@@ -235,9 +255,12 @@ const clearChat = async (req, res) => {
 
     io.to(roomId.toString()).emit("chatCleared", { userId, friendId });
 
-    await redisClient.del(`user:${userId}:lastMessageFrom:${friendId}`);
-    await redisClient.del(`user:${userId}:unreadCountFrom:${friendId}`);
-    res.status(200).json({
+    
+    await redisClient.hDel(`user:${userId}:unreadCounts`, friendId.toString());
+
+
+    console.log("Chat cleared and users notified in room:", roomId);
+    return res.status(200).json({
       success: true,
       message: "Chat cleared successfully",
     });
@@ -253,20 +276,35 @@ const clearChat = async (req, res) => {
 const getLastMessage = async (req, res) => {
   try {
     const userId = req.user._id;
-    const { friendId } = req.body;
-    const lastMessage = await redisClient.get(
-      `user:${userId}:lastMessageFrom:${friendId}`
-    );
-    console.log("Last message from Redis:", lastMessage);
-    const unreadCount = await redisClient.get(
-      `user:${userId}:unreadCountFrom:${friendId}`
-    );
-    console.log(`Unread count from ${friendId} to ${userId}: ${unreadCount}`);
+
+    console.log("Fetching all unread counts from Redis");
+    const unreadCountKey = `user:${userId}:unreadCounts`;
+
+    // Get the hash object with all counts
+    const allCounts = await redisClient.hGetAll(unreadCountKey);
+
+    const allLastMessages = {};
+    for (const friendId of Object.keys(allCounts)) {
+      const lastMessageKey = `user:${userId}:lastMessageFrom:${friendId}`;
+      const lastMessage = await redisClient.hGetAll(lastMessageKey);
+      if (lastMessage && Object.keys(lastMessage).length > 0) {
+        allLastMessages[friendId] = lastMessage;
+      }
+    }
+
+    console.log("All last messages fetched:", allLastMessages);
+
+    // Convert string counts to integers
+    const unreadCounts = {};
+    for (const [friendId, countStr] of Object.entries(allCounts)) {
+      unreadCounts[friendId] = parseInt(countStr, 10) || 0;
+    }
 
     return res.json({
       success: true,
-      lastMessage: lastMessage ? JSON.parse(lastMessage) : null,
-      unreadCount: parseInt(unreadCount) || 0,
+      unreadCounts,
+      lastMessages: allLastMessages,
+      message: "All unread counts fetched successfully",
     });
   } catch (error) {
     console.error("Error fetching last message from Redis:", error);
@@ -277,9 +315,6 @@ const getLastMessage = async (req, res) => {
   }
 };
 
-
-
-
 export {
   getMessages,
   sendMessage,
@@ -287,5 +322,5 @@ export {
   deleteMessage,
   editMessage,
   clearChat,
-  getLastMessage
+  getLastMessage,
 };

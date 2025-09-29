@@ -2,7 +2,7 @@ import { useEffect, useContext } from "react";
 import { io } from "socket.io-client";
 import { UserContext } from "../contexts/UserContext";
 
-const backendUrl = import.meta.env.VITE_BACKEND_URL || "http://localhost:10000";
+const backendUrl = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
 function useSocketStatus() {
   const { userData } = useContext(UserContext);

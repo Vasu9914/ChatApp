@@ -200,6 +200,8 @@ export default function useChatMessages(friendId, userId) {
   // Chat clear
   useEffect(() => {
     const handleClear = (data) => {
+
+      console.log("handleClear data:", data);
       if (
         (data.userId === userId && data.friendId === friendId) ||
         (data.userId === friendId && data.friendId === userId)

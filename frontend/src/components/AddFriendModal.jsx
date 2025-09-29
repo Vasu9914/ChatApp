@@ -1,7 +1,6 @@
-import React, { useState } from "react";
-import { useAddFriend } from "../hooks/useAddFriend.js";
-import { sendRequest } from "../api/friendApi.js";
+import { useState } from "react";
 import { toast } from "react-toastify";
+import { useAddFriend } from "../hooks/useAddFriend.js";
 
 const AddFriendModal = ({ isOpen, onClose }) => {
   const [email, setEmail] = useState("");
@@ -19,19 +18,7 @@ const AddFriendModal = ({ isOpen, onClose }) => {
     setEmail(newEmail);
     setIsValidEmail(validateEmail(newEmail) || newEmail === "");
   };
-    const handleSendRequest = async (friendId) => {
-    try {
-      const response = await sendRequest(friendId);
-      if (response.success) {
-        toast.success("Friend request sent successfully");
-      } else {
-        toast.error(response.message || "Failed to send friend request");
-      }
-    } catch (error) {
-      console.error("Error sending friend request:", error);
-      toast.error("Failed to send friend request");
-    }
-  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
 
@@ -54,8 +41,6 @@ const AddFriendModal = ({ isOpen, onClose }) => {
           toast.success(`${data.friend.name} added as friend successfully!`);
           setEmail("");
           onClose();
-          // Optionally, send a friend request after adding as friend
-          handleSendRequest(data.friend._id);
 
         },
         onError: (error) => {

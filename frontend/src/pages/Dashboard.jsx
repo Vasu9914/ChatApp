@@ -3,8 +3,7 @@ import { toast } from "react-toastify";
 import {
   blockFriend,
   getOnlineStatus,
-  unblockFriend,
-  sendRequest
+  unblockFriend
 } from "../api/friendApi.js";
 import { clearChat as clearChatAPI } from "../api/messagesApi.js";
 import AddFriendModal from "../components/AddFriendModal.jsx";
@@ -17,10 +16,9 @@ import { useSendMessage } from "../hooks/useSendMessage.js";
 import useSocketStatus from "../hooks/useSocketStatus.js";
 import socket from "../services/socket.js";
 const Dashboard = () => {
-  const { friendData, userData, isLoadingFriends, setUserData } =
+  const { friendData, userData, isLoadingFriends, setUserData, resetUnreadCount } =
     useContext(UserContext);
   const { setToken } = useContext(GlobalContext);
-  console.log("FriendData ", friendData);
 
   const { navigate } = useContext(GlobalContext);
 
@@ -51,6 +49,9 @@ const Dashboard = () => {
       if (response.success) {
         toast.success("Chat cleared successfully");
         // The socket event will handle clearing the messages in the UI
+
+        
+
         // No need for queryClient since we're removing React Query
       } else {
         toast.error(response.message || "Failed to clear chat");
@@ -214,6 +215,8 @@ const Dashboard = () => {
     userData.blockedUsers?.includes(friend._id)
   );
 
+  console.log("Filtered Friends:", filteredFriends);
+
   return (
     <div className="flex h-screen bg-gray-100">
       {/* Sidebar - Friends List */}
@@ -323,9 +326,9 @@ const Dashboard = () => {
                 No friends found
               </div>
             ) : (
-              filteredFriends.map((friend) => (
+              filteredFriends.map((friend,index) => (
                 <div
-                  key={friend._id}
+                  key={`${friend._id}-${friend.email}-${index}`}
                   className={`flex items-center px-4 py-3 cursor-pointer transition-all duration-200 border-l-4 ${
                     selectedFriend?._id === friend._id
                       ? "bg-green-50 border-l-green-500 shadow-sm scale-[1.02] animate-pulse-subtle"
@@ -333,6 +336,7 @@ const Dashboard = () => {
                   }`}
                   onClick={() => {
                     setSelectedFriend(friend);
+                    resetUnreadCount(friend._id); // Reset unread count when chat is opened
                   }}
                 >
                   <div className="relative">
@@ -363,11 +367,30 @@ const Dashboard = () => {
                           ? "text-green-600"
                           : "text-gray-500"
                       }`}
-                    ></p>
+                    >
+                      {friend.lastMessage 
+                        ? (friend.lastMessage.content || 'Image')
+                        : 'No messages yet'
+                      }
+                    </p>
                   </div>
                   <div className="flex flex-col items-end ml-2">
-                    <span className="text-xs text-gray-400"></span>
+                    {friend.unreadCount > 0 && (
+                      <span className="bg-red-500 text-white text-xs rounded-full px-2 py-1 mb-1">
+                        {friend.unreadCount}
+                      </span>
+                    )}
+                    <span className="text-xs text-gray-400">
+                      {friend.lastMessage 
+                        ? new Date(friend.lastMessage.timestamp).toLocaleTimeString([], {
+                            hour: '2-digit', 
+                            minute: '2-digit'
+                          })
+                        : ''
+                      }
+                    </span>
                   </div>
+                  
                 </div>
               ))
             )
@@ -376,9 +399,9 @@ const Dashboard = () => {
               No blocked friends
             </div>
           ) : (
-            blockedFriends.map((friend) => (
+            blockedFriends.map((friend,index) => (
               <div
-                key={friend._id}
+                key={index}
                 className={`flex items-center px-4 py-3 cursor-pointer transition-all duration-200 border-l-4 ${
                   selectedFriend?._id === friend._id
                     ? "bg-red-100 border-l-red-500 shadow-sm scale-[1.02] animate-pulse-subtle"
@@ -386,6 +409,7 @@ const Dashboard = () => {
                 }`}
                 onClick={() => {
                   setSelectedFriend(friend);
+                  resetUnreadCount(friend._id); // Reset unread count when chat is opened
                 }}
               >
                 <div className="relative">
@@ -440,7 +464,7 @@ const Dashboard = () => {
                       ) : OnlineStatus ? (
                         "Online"
                       ) : (
-                        "Offline"
+                        ""
                       )}
                     </span>
                   </p>

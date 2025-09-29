@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { getUserData as getUserDataAPI } from "../api/authApi";
+import { getLastMessage } from "../api/messagesApi.js";
 import socket from "../services/socket.js";
 import { GlobalContext } from "./GlobalContext";
+import { data } from "react-router-dom";
 
 export const UserContext = createContext();
 
@@ -11,7 +13,6 @@ const UserContextProvider = ({ children }) => {
   const [isDataLoading, setIsDataLoading] = useState(true);
 
   const [friendData, setFriendData] = useState([]);
-
   const { token, setToken, navigate } = useContext(GlobalContext);
 
   // Fetch user data
@@ -22,6 +23,8 @@ const UserContextProvider = ({ children }) => {
       if (response.success) {
         setUserData(response.user);
         setFriendData(response.user.friends);
+        // Fetch last messages after setting friends
+        getFriendLastMessage();
       } else {
         toast.error(response.message || "Failed to fetch user data");
       }
@@ -32,11 +35,59 @@ const UserContextProvider = ({ children }) => {
     }
   };
 
-  
+  const getFriendLastMessage = async () => {
+    setIsDataLoading(true);
+    try {
+      const response = await getLastMessage();
+      if (response.success) {
+        console.log("Last message fetched:", response);
+
+        setFriendData((prevFriends) =>
+          prevFriends.map((friend) => {
+            if (response.lastMessages && response.lastMessages[friend._id]) {
+              return {
+                ...friend,
+                lastMessage: response.lastMessages[friend._id],
+                unreadCount: response.unreadCounts
+                  ? response.unreadCounts[friend._id] || 0
+                  : 0,
+              };
+            }
+            return { ...friend, lastMessage: null, unreadCount: 0 };
+          })
+        );
+        
+      } else {
+        toast.error(response.message || "Failed to fetch last message");
+        return null;
+      }
+    } catch (error) {
+      console.error("Error fetching last message:", error);
+      return null;
+    } finally {
+      setIsDataLoading(false);
+    }
+  };
+
+  // Function to reset unread count when chat is opened
+  const resetUnreadCount = (friendId) => {
+    setFriendData((prevFriends) =>
+      prevFriends.map((friend) => {
+        if (friend._id === friendId) {
+          return {
+            ...friend,
+            unreadCount: 0,
+          };
+        }
+        return friend;
+      })
+    );
+  };
+
   // Get user data on token change
   useEffect(() => {
     if (token) {
-      getUserData();
+      getUserData(); // This will also call getFriendLastMessage
     } else {
       setUserData(null);
     }
@@ -82,11 +133,42 @@ const UserContextProvider = ({ children }) => {
       toast.success(message);
     });
 
+    socket.on("updatelastmessage",(data)=>{
+      console.log("updatelastmessage event received:", data);
+      console.log("Available friendIds:", friendData.map(f => f._id));
+      console.log("Looking for friendId:", data.friendId);
+      
+      if (!data.friendId) {
+        console.error("No friendId in updatelastmessage event data!");
+        return;
+      }
+      
+      setFriendData((prevFriends) =>
+        prevFriends.map((friend) => {
+          if (friend._id === data.friendId) {
+            console.log("Updating lastMessage for friend:", friend.name);
+            return {
+              ...friend,
+              lastMessage: {
+                content: data.content || "",
+                image: data.image || "",
+                timestamp: data.timestamp || new Date().toISOString(),
+              },
+              // Only increment unread count if user is not currently viewing this chat
+              unreadCount: data.isCurrentlyViewing ? 0 : (friend.unreadCount || 0) + 1,
+            };
+          }
+          return friend;
+        })  
+      );
+    });
+
     return () => {
       socket.off("friendDeleted");
       socket.off("friendAdded");
       socket.emit("leaveUserRoom", userData?._id);
       socket.off("passwordReset");
+      socket.off("updatelastmessage");
     };
   }, []);
 
@@ -96,6 +178,7 @@ const UserContextProvider = ({ children }) => {
     friendData,
     setFriendData,
     isDataLoading,
+    resetUnreadCount, // Add this function to context
   };
 
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;

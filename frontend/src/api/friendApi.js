@@ -34,8 +34,4 @@ export const getOnlineStatus = async (friendId) => {
   return res.data;
 };
 
-export const sendRequest = async (friendId) => {
-  const res = await axiosInstance.post("/api/user/sendRequest", { friendId });
-  return res.data;
-}
 
