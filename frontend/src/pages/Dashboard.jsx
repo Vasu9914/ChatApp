@@ -3,7 +3,9 @@ import { toast } from "react-toastify";
 import {
   blockFriend,
   getOnlineStatus,
-  unblockFriend
+  unblockFriend,
+  FriendRequestResponse,
+  getAllRequests
 } from "../api/friendApi.js";
 import { clearChat as clearChatAPI } from "../api/messagesApi.js";
 import AddFriendModal from "../components/AddFriendModal.jsx";
@@ -16,7 +18,7 @@ import { useSendMessage } from "../hooks/useSendMessage.js";
 import useSocketStatus from "../hooks/useSocketStatus.js";
 import socket from "../services/socket.js";
 const Dashboard = () => {
-  const { friendData, userData, isLoadingFriends, setUserData, resetUnreadCount } =
+  const { friendData, userData, isLoadingFriends, setUserData, resetUnreadCount,setFriendData } =
     useContext(UserContext);
   const { setToken } = useContext(GlobalContext);
 
@@ -42,6 +44,11 @@ const Dashboard = () => {
   const [searchTerm, setSearchTerm] = useState("");
 
   const [activeTab, setActiveTab] = useState("friends");
+  const [requestsData, setRequestsData] = useState({
+    pendingRequests: [],
+    sentRequests: []
+  });
+  const [isLoadingRequests, setIsLoadingRequests] = useState(false);
 
   const clearChat = async () => {
     try {
@@ -79,6 +86,80 @@ const Dashboard = () => {
     });
   };
 
+  const fetchRequests = async () => {
+    try {
+      setIsLoadingRequests(true);
+      const response = await getAllRequests();
+      if (response.success) {
+        setRequestsData({
+          pendingRequests: response.pendingRequests || [],
+          sentRequests: response.sentRequests || []
+        });
+      } else {
+        toast.error("Failed to fetch requests");
+      }
+    } catch (error) {
+      console.error("Error fetching requests:", error);
+      toast.error("Failed to fetch requests");
+    } finally {
+      setIsLoadingRequests(false);
+    }
+  };
+
+  const FriendRequestResponseCall = async (friendId, action) => {
+    try {
+      const response = await FriendRequestResponse(friendId, action);
+      if (response.success) {
+        toast.success(`Friend request ${action}ed successfully`);
+        
+        if (action === 'accept') {
+
+          console.log("response:", response);
+
+          // Add the new friend to the friends list
+          setFriendData((prevFriends) => [...prevFriends, {
+            ...response.friend, 
+            lastMessage: null, 
+            unreadCount: 0
+          }]);
+          
+          // Update user data to reflect the changes
+          setUserData((prev) => ({
+            ...prev,
+            friends: [...prev.friends, response.friend._id],
+            pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
+          }));
+
+          // Update local requests data
+          setRequestsData((prev) => ({
+            ...prev,
+            pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
+          }));
+        } else if (action === 'reject') {
+          // Update user data to remove from pending requests
+          setUserData((prev) => ({
+            ...prev,
+            pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
+          }));
+
+          // Update local requests data
+          setRequestsData((prev) => ({
+            ...prev,
+            pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
+          }));
+        }
+
+        // Optionally refresh requests data after action
+        // fetchRequests();
+      } else {
+        toast.error(response.message || `Failed to ${action} friend request`);
+      }
+    } catch (error) {
+      console.error("Error handling friend request:", error);
+      toast.error("Failed to handle friend request");
+    }
+  };
+
   useEffect(() => {
     if (selectedFriend) {
       markAsReadMutation.mutate(selectedFriend._id);
@@ -111,6 +192,9 @@ const Dashboard = () => {
   useEffect(() => {
     if (activeTab === "friends") {
       setAllFriendData(friendData);
+    } else if (activeTab === "requests") {
+      // Fetch fresh requests data when switching to requests tab
+      fetchRequests();
     } else {
       setAllFriendData(blockedFriends);
     }
@@ -238,6 +322,19 @@ const Dashboard = () => {
           </button>
           <button
             className={`flex-1 py-2 text-center font-semibold ${
+              activeTab === "requests"
+                ? "border-b-2 border-blue-500 text-blue-700 bg-gray-50"
+                : "text-gray-500 bg-white"
+            }`}
+            onClick={() => {
+              setActiveTab("requests");
+              setSelectedFriend(null); // Clear selection when switching tabs
+            }}
+          >
+            Requests
+          </button>
+          <button
+            className={`flex-1 py-2 text-center font-semibold ${
               activeTab === "blocked"
                 ? "border-b-2 border-red-400 text-red-600 bg-gray-50"
                 : "text-gray-500 bg-white"
@@ -261,7 +358,7 @@ const Dashboard = () => {
               onClick={() => setIsAddOptionOpen((prev) => !prev)}
               className="p-2 rounded-full hover:bg-gray-100"
             >
-              ⋮ {/* 3 dots */}
+              ⋮ 
             </button>
 
             {/* Dropdown menu */}
@@ -297,9 +394,6 @@ const Dashboard = () => {
                   Logout
                 </button>
 
-                <button className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left">
-                  Pending Requests
-                </button>
               </div>
             )}
           </div>
@@ -394,45 +488,162 @@ const Dashboard = () => {
                 </div>
               ))
             )
-          ) : blockedFriends.length === 0 ? (
-            <div className="p-4 text-center text-gray-500">
-              No blocked friends
-            </div>
-          ) : (
-            blockedFriends.map((friend,index) => (
-              <div
-                key={index}
-                className={`flex items-center px-4 py-3 cursor-pointer transition-all duration-200 border-l-4 ${
-                  selectedFriend?._id === friend._id
-                    ? "bg-red-100 border-l-red-500 shadow-sm scale-[1.02] animate-pulse-subtle"
-                    : "border-l-red-400 bg-red-50 hover:bg-red-100 hover:border-l-red-500 hover:scale-[1.01]"
-                }`}
-                onClick={() => {
-                  setSelectedFriend(friend);
-                  resetUnreadCount(friend._id); // Reset unread count when chat is opened
-                }}
-              >
-                <div className="relative">
-                  <img
-                    src={friend.avatar || "default-avatar.png"}
-                    alt={friend.name}
-                    className={`w-12 h-12 rounded-full object-cover transition-all duration-200 ${
-                      selectedFriend?._id === friend._id
-                        ? "ring-2 ring-red-500 ring-offset-2"
-                        : "ring-2 ring-red-400 ring-offset-2"
-                    }`}
-                  />
+          ) : activeTab === "blocked" ? (
+            blockedFriends.length === 0 ? (
+              <div className="p-4 text-center text-gray-500">
+                No blocked friends
+              </div>
+            ) : (
+              blockedFriends.map((friend,index) => (
+                <div
+                  key={index}
+                  className={`flex items-center px-4 py-3 cursor-pointer transition-all duration-200 border-l-4 ${
+                    selectedFriend?._id === friend._id
+                      ? "bg-red-100 border-l-red-500 shadow-sm scale-[1.02] animate-pulse-subtle"
+                      : "border-l-red-400 bg-red-50 hover:bg-red-100 hover:border-l-red-500 hover:scale-[1.01]"
+                  }`}
+                  onClick={() => {
+                    setSelectedFriend(friend);
+                    resetUnreadCount(friend._id); // Reset unread count when chat is opened
+                  }}
+                >
+                  <div className="relative">
+                    <img
+                      src={friend.avatar || "default-avatar.png"}
+                      alt={friend.name}
+                      className={`w-12 h-12 rounded-full object-cover transition-all duration-200 ${
+                        selectedFriend?._id === friend._id
+                          ? "ring-2 ring-red-500 ring-offset-2"
+                          : "ring-2 ring-red-400 ring-offset-2"
+                      }`}
+                    />
+                  </div>
+                  <div className="ml-3 flex-1 min-w-0">
+                    <h3 className="text-sm font-semibold truncate text-red-700">
+                      {friend.name}
+                      {friend.email}
+                    </h3>
+                    <p className="text-xs truncate mt-1 text-red-500">Blocked</p>
+                  </div>
                 </div>
-                <div className="ml-3 flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold truncate text-red-700">
-                    {friend.name}
-                    {friend.email}
+              ))
+            )
+          ) : activeTab === "requests" ? (
+            <div>
+              {/* Header with refresh button */}
+              <div className="px-4 py-2 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-gray-800">Friend Requests</h2>
+                <button
+                  onClick={fetchRequests}
+                  disabled={isLoadingRequests}
+                  className="px-3 py-1 text-sm bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+                >
+                  {isLoadingRequests ? "⟳" : "↻"} Refresh
+                </button>
+              </div>
+              
+              {/* Pending Requests Section */}
+              <div className="border-b border-gray-200 pb-2">
+                <h3 className="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-50">
+                  Pending Requests ({requestsData?.pendingRequests?.length || 0})
+                </h3>
+                {isLoadingRequests ? (
+                  <div className="flex items-center justify-center p-4">
+                    <div className="text-gray-500">Loading requests...</div>
+                  </div>
+                ) : !requestsData?.pendingRequests || requestsData.pendingRequests.length === 0 ? (
+                  <div className="p-4 text-center text-gray-500">
+                    No pending requests
+                  </div>
+                ) : (
+                  requestsData.pendingRequests.map((request) => (
+                      <div
+                        key={request._id}
+                        className="flex items-center px-4 py-3 border-l-4 border-l-blue-400 bg-blue-50 hover:bg-blue-100"
+                      >
+                        <div className="relative">
+                          <img
+                            src={request.avatar || "default-avatar.png"}
+                            alt={request.name}
+                            className="w-12 h-12 rounded-full object-cover"
+                          />
+                        </div>
+                        <div className="ml-3 flex-1 min-w-0">
+                          <h3 className="text-sm font-semibold truncate text-blue-700">
+                            {request.name}
+                          </h3>
+                          <p className="text-xs truncate mt-1 text-blue-600">
+                            {request.email}
+                          </p>
+                          <p className="text-xs text-blue-500 mt-1">
+                            Wants to be your friend
+                          </p>
+                        </div>
+                        <div className="flex gap-2 ml-2">
+                          <button
+                            onClick={() => FriendRequestResponseCall(request._id, 'accept')}
+                            className="w-8 h-8 bg-green-500 text-white rounded-full hover:bg-green-600 transition-colors flex items-center justify-center"
+                            title="Accept Request"
+                          >
+                            ✅
+                          </button>
+                          <button
+                            onClick={() => FriendRequestResponseCall(request._id, 'reject')}
+                            className="w-8 h-8 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors flex items-center justify-center"
+                            title="Reject Request"
+                          >
+                            ❌
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Sent Requests Section */}
+                <div>
+                  <h3 className="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-50">
+                    Sent Requests ({requestsData?.sentRequests?.length || 0})
                   </h3>
-                  <p className="text-xs truncate mt-1 text-red-500">Blocked</p>
+                  {!requestsData?.sentRequests || requestsData.sentRequests.length === 0 ? (
+                    <div className="p-4 text-center text-gray-500">
+                      No sent requests
+                    </div>
+                  ) : (
+                    requestsData.sentRequests.map((request) => (
+                      <div
+                        key={request._id}
+                        className="flex items-center px-4 py-3 border-l-4 border-l-yellow-400 bg-yellow-50"
+                      >
+                        <div className="relative">
+                          <img
+                            src={request.avatar || "default-avatar.png"}
+                            alt={request.name}
+                            className="w-12 h-12 rounded-full object-cover"
+                          />
+                        </div>
+                        <div className="ml-3 flex-1 min-w-0">
+                          <h3 className="text-sm font-semibold truncate text-yellow-700">
+                            {request.name}
+                          </h3>
+                          <p className="text-xs truncate mt-1 text-yellow-600">
+                            {request.email}
+                          </p>
+                          <p className="text-xs text-yellow-500 mt-1">
+                            Request sent - waiting for response
+                          </p>
+                        </div>
+                        <div className="ml-2">
+                          <span className="px-2 py-1 bg-yellow-200 text-yellow-800 text-xs rounded">
+                            Pending
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
-            ))
-          )}
+            ) : null}
         </div>
       </div>
 

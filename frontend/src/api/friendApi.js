@@ -35,3 +35,23 @@ export const getOnlineStatus = async (friendId) => {
 };
 
 
+
+// export const acceptRequest = async (friendId) => {
+//   const res = await axiosInstance.post("/api/user/acceptRequest", { friendId });
+//   return res.data;
+// }
+
+// export const rejectRequest = async (friendId) => {
+//   const res = await axiosInstance.post("/api/user/rejectRequest", { friendId });
+//   return res.data;
+// }
+
+export const FriendRequestResponse =  async (friendId, action) => {
+  const endpoint = action === 'accept' ? '/api/user/acceptRequest' : '/api/user/rejectRequest';
+  const res = await axiosInstance.post(endpoint, { friendId });
+  return res.data;
+}
+export const getAllRequests = async () => {
+  const res = await axiosInstance.get("/api/user/allRequests");
+  return res.data || [];
+}

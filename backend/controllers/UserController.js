@@ -181,43 +181,76 @@ const AddFriend = async (req, res) => {
       });
     }
     // Add each other as friends
-    user.friends.push(friend._id);
-    friend.friends.push(user._id);
+    // user.friends.push(friend._id);
+    // friend.friends.push(user._id);
 
-   await user.save();
+
+    user.pendingRequests.push(friend._id);
+    friend.sentRequests.push(user._id);
+
+
+
+     await user.save();
    await friend.save();
 
     
 
-    // Emit real-time events to both users
-    console.log("Emitting friendAdded event to user:", userId);
-    io.to(userId.toString()).emit("friendAdded", {
-      friend: {
-        _id: friend._id,
-        name: friend.name,
-        email: friend.email,
-        avatar: friend.avatar,
-        status: friend.status,
-        isOnline: friend.isOnline,
-        lastSeen: friend.lastSeen,
-      },
-    });
+  //   // Emit real-time events to both users
+  //   console.log("Emitting friendAdded event to user:", userId);
+  //   io.to(userId.toString()).emit("friendAdded", {
+  //     friend: {
+  //       _id: friend._id,
+  //       name: friend.name,
+  //       email: friend.email,
+  //       avatar: friend.avatar,
+  //       status: friend.status,
+  //       isOnline: friend.isOnline,
+  //       lastSeen: friend.lastSeen,
+  //     },
+  //   });
 
-    console.log("Emitting friendAdded event to friend:", friend._id);
-    io.to(friend._id.toString()).emit("friendAdded", {
-      friend: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        avatar: user.avatar,
-        status: user.status,
-        isOnline: user.isOnline,
-        lastSeen: user.lastSeen,
-      },
-    }
-  );
+  //   console.log("Emitting friendAdded event to friend:", friend._id);
+  //   io.to(friend._id.toString()).emit("friendAdded", {
+  //     friend: {
+  //       _id: user._id,
+  //       name: user.name,
+  //       email: user.email,
+  //       avatar: user.avatar,
+  //       status: user.status,
+  //       isOnline: user.isOnline,
+  //       lastSeen: user.lastSeen,
+  //     },
+  //   }
+  // );
 
-    res.status(200).json({
+      io.to(friend._id.toString()).emit("friendRequestReceived", {
+        friend: {
+          _id: user._id,
+          name: user.name,
+          email: user.email,
+          avatar: user.avatar,
+          status: user.status,
+          isOnline: user.isOnline,
+          lastSeen: user.lastSeen,
+        },
+      });
+      console.log("Emitted friendRequestReceived event to:", friend._id);
+
+      io.to(userId.toString()).emit("friendRequestSent", {
+        friend: {
+          _id: friend._id,
+          name: friend.name,
+          email: friend.email,
+          avatar: friend.avatar,
+          status: friend.status,
+          isOnline: friend.isOnline,
+
+          lastSeen: friend.lastSeen,
+        },
+      });
+      console.log("Emitted friendRequestSent event to:", userId);
+
+    return res.status(200).json({
       success: true,
       message: "Friend added successfully",
       friend: {
@@ -239,10 +272,19 @@ const getUserData = async (req, res) => {
   const userId = req.user._id; 
 
   try {
-    const user = await userModel
-      .findById(userId)
-      .select("-password")
-      .populate("friends", "-password");
+    // const user = await userModel
+    //   .findById(userId)
+    //   .select("-password")
+    //   .populate("friends", "-password");
+const user = await userModel
+  .findById(userId)
+  .select("-password")
+  .populate([
+    { path: "friends", select: "name email avatar status" },
+    { path: "blockedUsers", select: "name email avatar status" },
+    { path: "pendingRequests", select: "name email avatar status" },
+    { path: "sentRequests", select: "name email avatar status" },
+  ]);
 
     if (!user) {
       return res.status(404).json({
@@ -537,7 +579,200 @@ const getBlockedUsers = async (req, res) => {
   }
 };
 
+const acceptRequest = async (req, res) => {
 
+  try {
+    const { friendId } = req.body;
+    const userId = req.user._id;
+    
+
+    console.log("Accepting friend request from:", friendId, "to user:", userId);
+
+    if (!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Request ID is required to accept a friend request",
+      });
+    }
+
+    const user = await userModel.findById(userId);
+    if (!user) {
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found" });
+    }
+
+    const requester = await userModel.findById(friendId);
+    if (!requester) {
+      return res.status(404).json({
+        success: false,
+        message: "Requester not found",
+      });
+    }
+    
+    if (user.friends.includes(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "This user is already in your friend list",
+      });
+    }
+    // Add each other as friends
+    user.friends.push(friendId);
+    requester.friends.push(userId);
+    
+    // Remove from pending and sent requests
+    user.pendingRequests = user.pendingRequests.filter(id => id.toString() !== friendId);
+    requester.sentRequests = requester.sentRequests.filter(id => id.toString() !== userId.toString());
+    
+    await user.save();
+    await requester.save();
+    
+    // Emit socket events to notify both users
+    const io = req.app.get('io');
+    if (io) {
+      // Notify the requester that their request was accepted
+      io.to(friendId).emit('friendRequestAccepted', {
+        friendId: userId,
+        friend: {
+          _id: user._id,
+          name: user.name,
+          email: user.email,
+          avatar: user.avatar,
+          status: user.status
+        }
+      });
+      
+      // Notify the user who accepted about the new friend
+      io.to(userId.toString()).emit('newFriendAdded', {
+        friendId: friendId,
+        friend: {
+          _id: requester._id,
+          name: requester.name,
+          email: requester.email,
+          avatar: requester.avatar,
+          status: requester.status
+        }
+      });
+    }
+    
+    return res.status(200).json({
+      success: true,
+      message: "Friend request accepted successfully",
+      friend: {
+        _id: requester._id,
+        name: requester.name,
+        email: requester.email,
+        avatar : requester.avatar,
+        status : requester.status
+      },
+    });
+  }
+  catch (error) {
+    console.error("Error accepting friend request:", error);
+    res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+
+
+};
+
+
+
+const rejectRequest = async (req, res) => {
+
+  try {
+    const { friendId } = req.body;
+    const userId = req.user._id;
+
+    if (!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend ID is required to reject a friend request",
+      });
+    }
+
+    const user = await userModel.findById(userId);
+    if (!user) {
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found" });
+    }
+
+    const requester = await userModel.findById(friendId);
+    if (!requester) {
+      return res.status(404).json({
+        success: false,
+        message: "Friend not found",
+      });
+    }
+
+    if (user.friends.includes(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "This user is already in your friend list",
+      });
+    }
+    
+    // Remove from pending and sent requests
+    user.pendingRequests = user.pendingRequests.filter(id => id.toString() !== friendId);
+    requester.sentRequests = requester.sentRequests.filter(id => id.toString() !== userId.toString());
+    
+    await user.save();
+    await requester.save();
+    
+    // Emit socket event to notify the requester that their request was rejected
+    const io = req.app.get('io');
+    if (io) {
+      io.to(friendId).emit('friendRequestRejected', {
+        friendId: userId,
+        message: 'Your friend request was rejected'
+      });
+    }
+    
+    return res.status(200).json({
+      success: true,
+      message: "Friend request rejected successfully",
+    });
+  }
+  catch (error) {
+    console.error("Error rejecting friend request:", error);
+    res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  } 
+};
+
+
+const getAllRequests = async (req, res) => {
+
+  try {
+    const userId = req.user._id;
+    
+    const user = await userModel.findById(userId).populate('pendingRequests', 'name email avatar status').populate('sentRequests', 'name email avatar status');
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      pendingRequests: user.pendingRequests,
+      sentRequests: user.sentRequests,
+      message: "Friend requests fetched successfully",
+    });
+  } catch (error) {
+    console.error("Error fetching friend requests:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch friend requests",
+    });
+  }
+};
 
 export {
   SignUp,
@@ -552,4 +787,7 @@ export {
   blockUser,
   unblockUser,
   getBlockedUsers,
+  acceptRequest,
+  rejectRequest,
+  getAllRequests
 };

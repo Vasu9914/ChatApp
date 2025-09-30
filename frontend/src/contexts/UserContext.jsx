@@ -4,7 +4,6 @@ import { getUserData as getUserDataAPI } from "../api/authApi";
 import { getLastMessage } from "../api/messagesApi.js";
 import socket from "../services/socket.js";
 import { GlobalContext } from "./GlobalContext";
-import { data } from "react-router-dom";
 
 export const UserContext = createContext();
 
@@ -21,6 +20,7 @@ const UserContextProvider = ({ children }) => {
       setIsDataLoading(true);
       const response = await getUserDataAPI();
       if (response.success) {
+        console.log("User data fetched:", response);
         setUserData(response.user);
         setFriendData(response.user.friends);
         // Fetch last messages after setting friends
@@ -163,12 +163,63 @@ const UserContextProvider = ({ children }) => {
       );
     });
 
+    // Handle friend request acceptance notifications
+    socket.on("friendRequestAccepted", (data) => {
+      console.log("Friend request accepted:", data);
+      const { friend } = data;
+      
+      // Add the new friend to the friends list
+      setFriendData((prevFriends) => {
+        const existingFriend = prevFriends.find((f) => f._id === friend._id);
+        if (!existingFriend) {
+          return [...prevFriends, {
+            ...friend,
+            lastMessage: null,
+            unreadCount: 0
+          }];
+        }
+        return prevFriends;
+      });
+
+      // Update user data to remove from sent requests and add to friends
+      setUserData((prev) => ({
+        ...prev,
+        friends: [...prev.friends, friend._id],
+        sentRequests: prev.sentRequests.filter(request => request._id !== friend._id)
+      }));
+
+      toast.success("Your friend request was accepted!");
+    });
+
+    // Handle new friend addition notifications
+    socket.on("newFriendAdded", (data) => {
+      console.log("New friend added:", data);
+      // This event is for the user who accepted the request
+      // The friend should already be added via the API response
+    });
+
+    // Handle friend request rejection notifications
+    socket.on("friendRequestRejected", (data) => {
+      console.log("Friend request rejected:", data);
+      
+      // Update user data to remove from sent requests
+      setUserData((prev) => ({
+        ...prev,
+        sentRequests: prev.sentRequests.filter(request => request._id !== data.friendId)
+      }));
+
+      toast.info("Your friend request was declined");
+    });
+
     return () => {
       socket.off("friendDeleted");
       socket.off("friendAdded");
       socket.emit("leaveUserRoom", userData?._id);
       socket.off("passwordReset");
       socket.off("updatelastmessage");
+      socket.off("friendRequestAccepted");
+      socket.off("newFriendAdded");
+      socket.off("friendRequestRejected");
     };
   }, []);
 

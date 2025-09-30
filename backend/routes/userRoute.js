@@ -11,7 +11,10 @@ import {
   getOnlineStatus,
   getBlockedUsers,
   blockUser,
-  unblockUser
+  unblockUser,
+  acceptRequest,
+  rejectRequest,
+  getAllRequests
 } from "../controllers/UserController.js";
 import { userAuth } from "../middleware/userAuth.js";
 import upload from "../middleware/multer.js";
@@ -35,7 +38,10 @@ userRouter.put(
 
 
 userRouter.get("/blockedUsers", userAuth, getBlockedUsers);
+userRouter.get("/allRequests", userAuth, getAllRequests);
 userRouter.post("/blockUser", userAuth, blockUser);
 userRouter.post("/unblockUser", userAuth, unblockUser);
+userRouter.post("/acceptRequest", userAuth, acceptRequest);
+userRouter.post("/rejectRequest", userAuth, rejectRequest);
 
 export default userRouter;
