@@ -180,13 +180,24 @@ const AddFriend = async (req, res) => {
         message: "Friend already added",
       });
     }
-    // Add each other as friends
-    // user.friends.push(friend._id);
-    // friend.friends.push(user._id);
+    // Check if request already exists
+    if (user.sentRequests.includes(friend._id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend request already sent",
+      });
+    }
 
+    if (friend.pendingRequests.includes(user._id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend request already pending",
+      });
+    }
 
-    user.pendingRequests.push(friend._id);
-    friend.sentRequests.push(user._id);
+    // Add friend request logic
+    user.sentRequests.push(friend._id);        // Sender gets sent request
+    friend.pendingRequests.push(user._id);     // Receiver gets pending request
 
 
 
@@ -252,7 +263,7 @@ const AddFriend = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Friend added successfully",
+      message: "Friend request sent successfully",
       friend: {
         _id: friend._id,
         name: friend.name,
@@ -287,7 +298,7 @@ const user = await userModel
   ]);
 
     if (!user) {
-      
+
       return res.status(404).json({
         success: false,
         message: "User not found",

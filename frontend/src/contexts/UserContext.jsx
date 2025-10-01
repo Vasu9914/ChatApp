@@ -211,6 +211,34 @@ const UserContextProvider = ({ children }) => {
       toast.info("Your friend request was declined");
     });
 
+    // Handle incoming friend requests
+    socket.on("friendRequestReceived", (data) => {
+      console.log("Friend request received:", data);
+      const { friend } = data;
+      
+      // Update user data to add to pending requests
+      setUserData((prev) => ({
+        ...prev,
+        pendingRequests: [...(prev.pendingRequests || []), friend]
+      }));
+
+      toast.info(`${friend.name} sent you a friend request`);
+    });
+
+    // Handle friend request sent confirmation
+    socket.on("friendRequestSent", (data) => {
+      console.log("Friend request sent:", data);
+      const { friend } = data;
+      
+      // Update user data to add to sent requests
+      setUserData((prev) => ({
+        ...prev,
+        sentRequests: [...(prev.sentRequests || []), friend]
+      }));
+
+      toast.success(`Friend request sent to ${friend.name}`);
+    });
+
     return () => {
       socket.off("friendDeleted");
       socket.off("friendAdded");
@@ -220,6 +248,8 @@ const UserContextProvider = ({ children }) => {
       socket.off("friendRequestAccepted");
       socket.off("newFriendAdded");
       socket.off("friendRequestRejected");
+      socket.off("friendRequestReceived");
+      socket.off("friendRequestSent");
     };
   }, []);
 

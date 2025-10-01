@@ -49,6 +49,7 @@ const Dashboard = () => {
     sentRequests: []
   });
   const [isLoadingRequests, setIsLoadingRequests] = useState(false);
+  const [needsRequestsRefresh, setNeedsRequestsRefresh] = useState(false);
 
   const clearChat = async () => {
     try {
@@ -95,6 +96,7 @@ const Dashboard = () => {
           pendingRequests: response.pendingRequests || [],
           sentRequests: response.sentRequests || []
         });
+        setNeedsRequestsRefresh(false); // Reset refresh flag after successful fetch
       } else {
         toast.error("Failed to fetch requests");
       }
@@ -189,16 +191,90 @@ const Dashboard = () => {
     };
   }, [selectedFriend]);
 
+  // Socket events for friend requests - REAL-TIME UPDATES
+  useEffect(() => {
+    socket.on("friendRequestReceived", (data) => {
+      console.log("Dashboard: Friend request received", data);
+      const { friend } = data;
+      
+      // Update local requests data if currently on requests tab
+      if (activeTab === "requests") {
+        setRequestsData((prev) => ({
+          ...prev,
+          pendingRequests: [...prev.pendingRequests, friend]
+        }));
+      } else {
+        // If not on requests tab, we'll refresh when they switch to it
+        console.log("Request received while not on requests tab - will refresh when tab is accessed");
+        setNeedsRequestsRefresh(true);
+      }
+    });
+
+    socket.on("friendRequestSent", (data) => {
+      console.log("Dashboard: Friend request sent", data);
+      const { friend } = data;
+      
+      // Update local requests data if currently on requests tab  
+      if (activeTab === "requests") {
+        setRequestsData((prev) => ({
+          ...prev,
+          sentRequests: [...prev.sentRequests, friend]
+        }));
+      } else {
+        setNeedsRequestsRefresh(true);
+      }
+    });
+
+    socket.on("friendRequestAccepted", (data) => {
+      console.log("Dashboard: Friend request accepted", data);
+      
+      // Update local requests data if currently on requests tab
+      if (activeTab === "requests") {
+        setRequestsData((prev) => ({
+          ...prev,
+          sentRequests: prev.sentRequests.filter(request => request._id !== data.friend._id)
+        }));
+      } else {
+        setNeedsRequestsRefresh(true);
+      }
+    });
+
+    socket.on("friendRequestRejected", (data) => {
+      console.log("Dashboard: Friend request rejected", data);
+      
+      // Update local requests data if currently on requests tab
+      if (activeTab === "requests") {
+        setRequestsData((prev) => ({
+          ...prev,
+          sentRequests: prev.sentRequests.filter(request => request._id !== data.friendId)
+        }));
+      } else {
+        setNeedsRequestsRefresh(true);
+      }
+    });
+
+    return () => {
+      socket.off("friendRequestReceived");
+      socket.off("friendRequestSent");
+      socket.off("friendRequestAccepted");
+      socket.off("friendRequestRejected");
+    };
+  }, [activeTab]);
+
   useEffect(() => {
     if (activeTab === "friends") {
       setAllFriendData(friendData);
     } else if (activeTab === "requests") {
       // Fetch fresh requests data when switching to requests tab
-      fetchRequests();
+      // Or if we received events while on other tabs
+      if (needsRequestsRefresh || requestsData.pendingRequests.length === 0) {
+        fetchRequests();
+        setNeedsRequestsRefresh(false);
+      }
     } else {
       setAllFriendData(blockedFriends);
     }
-  }, [activeTab]);
+  }, [activeTab, needsRequestsRefresh]);
 
   const updateChanges = (data, method) => {
     console.log("Update changes:", data, method);
