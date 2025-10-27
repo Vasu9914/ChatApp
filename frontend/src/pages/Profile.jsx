@@ -27,7 +27,7 @@ const Profile = () => {
         email: userData.email || "",
         status: userData.status || "",
       });
-      setAvatarPreview(userData.avatar || "");
+      setAvatarPreview(userData.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL);
     }
   }, [userData]);
 
@@ -81,7 +81,7 @@ const Profile = () => {
         email: userData.email || "",
         status: userData.status || "",
       });
-      setAvatarPreview(userData.avatar || "");
+      setAvatarPreview(userData.avatar ||import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL);
       setAvatar(null);
     }
     setIsEditing(false);

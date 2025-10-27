@@ -511,7 +511,7 @@ const Dashboard = () => {
                 >
                   <div className="relative">
                     <img
-                      src={friend.avatar || "default-avatar.png"}
+                      src={friend.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL} 
                       alt={friend.name}
                       className={`w-12 h-12 rounded-full object-cover transition-all duration-200 ${
                         selectedFriend?._id === friend._id
@@ -585,7 +585,7 @@ const Dashboard = () => {
                 >
                   <div className="relative">
                     <img
-                      src={friend.avatar || "default-avatar.png"}
+                      src={friend.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
                       alt={friend.name}
                       className={`w-12 h-12 rounded-full object-cover transition-all duration-200 ${
                         selectedFriend?._id === friend._id
@@ -639,7 +639,7 @@ const Dashboard = () => {
                       >
                         <div className="relative">
                           <img
-                            src={request.avatar || "default-avatar.png"}
+                            src={request.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
                             alt={request.name}
                             className="w-12 h-12 rounded-full object-cover"
                           />
@@ -693,7 +693,7 @@ const Dashboard = () => {
                       >
                         <div className="relative">
                           <img
-                            src={request.avatar || "default-avatar.png"}
+                            src={request.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
                             alt={request.name}
                             className="w-12 h-12 rounded-full object-cover"
                           />
@@ -732,7 +732,7 @@ const Dashboard = () => {
               <div className="flex items-center">
                 <div className="relative">
                   <img
-                    src={selectedFriend.avatar || "default-avatar.png"}
+                    src={selectedFriend.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
                     alt={selectedFriend.name}
                     className="w-10 h-10 rounded-full object-cover"
                   />
