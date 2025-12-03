@@ -119,6 +119,8 @@ const Dashboard = () => {
           console.log("response:", response);
 
           // Add the new friend to the friends list
+
+          // console.log("Adding new friend to friendData:", response.friend);
           setFriendData((prevFriends) => [...prevFriends, {
             ...response.friend, 
             lastMessage: null, 
