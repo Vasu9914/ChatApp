@@ -254,6 +254,30 @@ const clearChat = async (req, res) => {
     console.log("Room Id", roomId);
 
     io.to(roomId.toString()).emit("chatCleared", { userId, friendId });
+      
+    io.to(friendId.toString()).emit("updatelastmessage", {
+    friendId: userId.toString(), // Add the sender ID as friendId
+    content: "No messages yet",
+    image: "",
+    timestamp: new Date().toISOString(),
+    isCurrentlyViewing: true,
+    });
+
+    //this same apply to the sender as well
+    io.to(userId.toString()).emit("updatelastmessage", {
+      friendId: friendId.toString(), // Add the sender ID as friendId
+      content: "No messages yet",
+      image: "",
+      timestamp: new Date().toISOString(),
+      isCurrentlyViewing: true,
+    });
+
+// i want to chnaged the last message to empty in redis as well when chat is cleared
+    const lastMessageKeyFriend = `user:${friendId}:lastMessageFrom:${userId}`;
+    await redisClient.del(lastMessageKeyFriend);
+    await redisClient.hDel(`user:${friendId}:unreadCounts`, userId.toString());
+    const lastMessageKey = `user:${userId}:lastMessageFrom:${friendId}`;
+    await redisClient.del(lastMessageKey);
 
     
     await redisClient.hDel(`user:${userId}:unreadCounts`, friendId.toString());

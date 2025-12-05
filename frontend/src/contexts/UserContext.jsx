@@ -144,6 +144,7 @@ const UserContextProvider = ({ children }) => {
       }
       
       setFriendData((prevFriends) =>
+        console.log("Updating lastMessage for friendId:", data.friendId) ||
         prevFriends.map((friend) => {
           if (friend._id === data.friendId) {
             console.log("Updating lastMessage for friend:", friend.name);

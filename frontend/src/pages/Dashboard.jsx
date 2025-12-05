@@ -57,9 +57,6 @@ const Dashboard = () => {
       if (response.success) {
         toast.success("Chat cleared successfully");
         // The socket event will handle clearing the messages in the UI
-
-        
-
         // No need for queryClient since we're removing React Query
       } else {
         toast.error(response.message || "Failed to clear chat");
@@ -370,14 +367,21 @@ const Dashboard = () => {
     );
   }
 
-  const filteredFriends = friendData.filter(
-    (friend) => !userData.blockedUsers?.includes(friend._id)
-  );
+  // Filter out blocked users and apply search term (only by name)
+  const filteredFriends = friendData
+    .filter((friend) => !userData.blockedUsers?.includes(friend._id))
+    .filter((friend) => {
+      if (!searchTerm || searchTerm.trim() === "") return true;
+      const q = searchTerm.trim().toLowerCase();
+      const name = (friend.name || "").toLowerCase();
+      return name.includes(q);
+    });
+
   const blockedFriends = friendData.filter((friend) =>
     userData.blockedUsers?.includes(friend._id)
   );
 
-  console.log("Filtered Friends:", filteredFriends);
+
 
   return (
     <div className="flex h-screen bg-gray-100">
@@ -871,6 +875,13 @@ const Dashboard = () => {
       />
 
       {/* Click outside to close friend menu */}
+      {/* Click outside overlays to close open menus */}
+      {isAddOptionOpen && (
+        <div
+          className="fixed inset-0 z-40"
+          onClick={() => setIsAddOptionOpen(false)}
+        />
+      )}
       {isFriendMenuOpen && (
         <div
           className="fixed inset-0 z-40"

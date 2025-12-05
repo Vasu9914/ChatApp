@@ -406,6 +406,15 @@ const deleteFriend = async (req, res) => {
     const { friendId } = req.body;
 
     const user = await userModel.findById(userId);
+    const friend = await userModel.findById(friendId);
+
+    if (!friend) {
+      return res.status(404).json({
+        success: false,
+        message: "Friend not found",
+      });
+    }
+    
     if (!user) {
       return res
         .status(404)
@@ -419,14 +428,20 @@ const deleteFriend = async (req, res) => {
       });
     }
 
+    friend.friends = friend.friends.filter((id) => id.toString() !== userId.toString());
+
     user.friends = user.friends.filter((id) => id.toString() !== friendId);
     await user.save();
+    await friend.save();
     console.log("Friend removed from user's friend list:", friendId);
     console.log("Emitting friendDeleted event to user:", userId);
     io.to(userId.toString()).emit("friendDeleted", {
       friendId,
     }); // Notify the user that a friend has been deleted
-    res.status(200).json({
+    io.to(friendId.toString()).emit("friendDeleted", {
+      friendId: userId,
+    });
+    return res.status(200).json({
       success: true,
       message: "Friend removed from your list",
     });
@@ -606,7 +621,7 @@ const acceptRequest = async (req, res) => {
         message: "Request ID is required to accept a friend request",
       });
     }
-
+    console.log("Finding user with ID:", userId);
     const user = await userModel.findById(userId);
     if (!user) {
       return res
@@ -614,6 +629,7 @@ const acceptRequest = async (req, res) => {
         .json({ success: false, message: "User not found" });
     }
 
+    console.log("Finding requester with ID:", friendId);
     const requester = await userModel.findById(friendId);
     if (!requester) {
       return res.status(404).json({
@@ -621,6 +637,9 @@ const acceptRequest = async (req, res) => {
         message: "Requester not found",
       });
     }
+
+    console.log("Checking if they are already friends");
+    console.log("User's friends:", user.friends);
     
     if (user.friends.includes(friendId)) {
       return res.status(400).json({
@@ -628,6 +647,7 @@ const acceptRequest = async (req, res) => {
         message: "This user is already in your friend list",
       });
     }
+    console.log("Adding each other as friends");
     // Add each other as friends
     user.friends.push(friendId);
     requester.friends.push(userId);

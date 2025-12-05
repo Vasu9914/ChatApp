@@ -12,6 +12,7 @@ export default function MessageList() {
     loading,
     page,
     hasMore,
+    userId,
   } = useChat();
 
   return (
@@ -27,7 +28,9 @@ export default function MessageList() {
       )}
 
       {messages.map((msg, index) => {
-        const isOwn = msg.sender !== msg.receiver; // adjust based on logic
+        // Determine ownership by comparing message sender to current userId
+        const msgSender = msg.sender? String(msg.sender) : String(msg.senderId || "");
+        const isOwn = msgSender === String(userId);
         return (
           <div
             key={index}
