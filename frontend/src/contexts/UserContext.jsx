@@ -143,9 +143,9 @@ const UserContextProvider = ({ children }) => {
         return;
       }
       
-      setFriendData((prevFriends) =>
-        console.log("Updating lastMessage for friendId:", data.friendId) ||
-        prevFriends.map((friend) => {
+      setFriendData((prevFriends) => {
+        console.log("Updating lastMessage for friendId:", data.friendId);
+        return prevFriends.map((friend) => {
           if (friend._id === data.friendId) {
             console.log("Updating lastMessage for friend:", friend.name);
             return {
@@ -160,8 +160,8 @@ const UserContextProvider = ({ children }) => {
             };
           }
           return friend;
-        })  
-      );
+        });
+      });
     });
 
     // Handle friend request acceptance notifications
