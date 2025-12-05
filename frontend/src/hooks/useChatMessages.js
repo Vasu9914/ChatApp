@@ -136,7 +136,7 @@ export default function useChatMessages(friendId, userId) {
         sender: userId,
         receiver: friendId,
         createdAt: new Date().toISOString(),
-        status: "sending",
+        status: "sent",
       };
 
       setMessages((prev) => [...prev, optimistic]);
@@ -157,7 +157,6 @@ export default function useChatMessages(friendId, userId) {
             );
           },
           onError: () => {
-            
             setMessages((prev) =>
               prev.map((msg) =>
                 msg._id === optimistic._id
