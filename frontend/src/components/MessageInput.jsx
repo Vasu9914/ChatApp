@@ -8,7 +8,7 @@ export default function MessageInput() {
     sendMessage,
     sendImage,
     setSendImage,
-    sendMessageMutation,
+    sending,
   } = useChat();
 
   return (
@@ -36,19 +36,16 @@ export default function MessageInput() {
           value={newMessage}
           onChange={(e) => setNewMessage(e.target.value)}
           onKeyPress={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-          disabled={sendMessageMutation.isLoading}
+          disabled={sending}
           placeholder="Type a message..."
           className="flex-1 px-4 py-2 bg-gray-100 rounded-full focus:outline-none focus:ring-2 focus:ring-green-500 focus:bg-white"
         />
         <button
           onClick={sendMessage}
-          disabled={
-            sendMessageMutation.isLoading ||
-            (!newMessage.trim() && !sendImage)
-          }
+          disabled={sending || (!newMessage.trim() && !sendImage)}
           className={`bg-green-500 text-white p-2 rounded-full hover:bg-green-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors
             ${
-              sendMessageMutation.isLoading
+              sending
                 ? "opacity-50 cursor-not-allowed"
                 : ""
             }

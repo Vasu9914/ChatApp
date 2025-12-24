@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { toast } from "react-toastify";
-import { useAddFriend } from "../hooks/useAddFriend.js";
+import { addFriend } from "../api/friendApi.js";
 
 const AddFriendModal = ({ isOpen, onClose }) => {
   const [email, setEmail] = useState("");
   const [isValidEmail, setIsValidEmail] = useState(true);
-  const addFriendMutation = useAddFriend();
+  const [isLoading, setIsLoading] = useState(false);
 
   // Email validation function
   const validateEmail = (email) => {
@@ -34,45 +34,41 @@ const AddFriendModal = ({ isOpen, onClose }) => {
     }
 
     
-    addFriendMutation.mutate(
-      { email: email.trim() },
-      {
-        onSuccess: (data) => {
-          toast.success(`${data.friend.name} added as friend successfully!`);
-          setEmail("");
-          onClose();
+    setIsLoading(true);
+    addFriend(email.trim())
+      .then((data) => {
+        toast.success(`${data.friend.name} added as friend successfully!`);
+        setEmail("");
+        onClose();
+      })
+      .catch((error) => {
+        console.error("Add friend error:", error);
+        let errorMessage = "Failed to add friend. Please try again.";
 
-        },
-        onError: (error) => {
-          console.error("Add friend error:", error);
-          let errorMessage = "Failed to add friend. Please try again.";
-
-          if (error.response?.data?.message) {
-            const backendMessage = error.response.data.message;
-            // Customize error messages for better UX
-            switch (backendMessage) {
-              case "Friend not found":
-                errorMessage =
-                  "No user found with this email address. Please check and try again.";
-                break;
-              case "Friend already added":
-                errorMessage = "This user is already in your friend list!";
-                break;
-              case "You cannot add yourself as a friend":
-                errorMessage = "You cannot add yourself as a friend 😊";
-                break;
-              case "Email is required to add a friend":
-                errorMessage = "Please enter an email address.";
-                break;
-              default:
-                errorMessage = backendMessage;
-            }
+        if (error.response?.data?.message) {
+          const backendMessage = error.response.data.message;
+          switch (backendMessage) {
+            case "Friend not found":
+              errorMessage =
+                "No user found with this email address. Please check and try again.";
+              break;
+            case "Friend already added":
+              errorMessage = "This user is already in your friend list!";
+              break;
+            case "You cannot add yourself as a friend":
+              errorMessage = "You cannot add yourself as a friend 😊";
+              break;
+            case "Email is required to add a friend":
+              errorMessage = "Please enter an email address.";
+              break;
+            default:
+              errorMessage = backendMessage;
           }
+        }
 
-          toast.error(errorMessage);
-        },
-      }
-    );
+        toast.error(errorMessage);
+      })
+      .finally(() => setIsLoading(false));
   };
 
   const handleKeyPress = (e) => {
@@ -128,7 +124,7 @@ const AddFriendModal = ({ isOpen, onClose }) => {
               value={email}
               onChange={handleEmailChange}
               onKeyPress={handleKeyPress}
-              disabled={addFriendMutation.isLoading}
+              disabled={isLoading}
               className={`w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm ${
                 !isValidEmail
                   ? "border-red-300 text-red-900 placeholder-red-300"
@@ -149,7 +145,7 @@ const AddFriendModal = ({ isOpen, onClose }) => {
             <button
               type="button"
               onClick={onClose}
-              disabled={addFriendMutation.isLoading}
+              disabled={isLoading}
               className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
             >
               Cancel
@@ -157,11 +153,11 @@ const AddFriendModal = ({ isOpen, onClose }) => {
             <button
               type="submit"
               disabled={
-                addFriendMutation.isLoading || !email.trim() || !isValidEmail
+                isLoading || !email.trim() || !isValidEmail
               }
               className="px-4 py-2 text-sm font-medium text-white bg-green-600 border border-transparent rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
-              {addFriendMutation.isLoading ? (
+              {isLoading ? (
                 <>
                   <svg
                     className="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline"

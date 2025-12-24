@@ -1,8 +1,11 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { deleteMessage, getMessages } from "../api/messagesApi.js";
-import { useMarkAsRead } from "./useMarkAsRead.js";
-import { useSendMessage } from "./useSendMessage.js";
+import {
+  deleteMessage,
+  getMessages,
+  sendMessage as sendMessageApi,
+  markAsRead,
+} from "../api/messagesApi.js";
 import socket from "../services/socket.js";
 import { UserContext } from "../contexts/UserContext.jsx";
 import {
@@ -12,26 +15,45 @@ import {
 } from "../utils/helpers.js";
 
 export default function useChatMessages(friendId, userId) {
-
-
-  
   const { userData } = useContext(UserContext);
 
+  // UI state
   const [messages, setMessages] = useState([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
   const [newMessage, setNewMessage] = useState("");
   const [dropdownId, setDropdownId] = useState(null);
   const [sendImage, setSendImage] = useState(null);
 
-  const sendMessageMutation = useSendMessage();
-  const markAsReadMutation = useMarkAsRead();
+  // Refs
   const chatBoxRef = useRef(null);
   const scrollTimeoutRef = useRef(null);
+  const failedMessagesQueueRef = useRef([]);
+  const queueProcessingRef = useRef(false);
+
   const limit = 12;
 
-  // Load messages
+  // Process failed messages queue one by one
+  const processFailedMessageQueue = useCallback(() => {
+    if (failedMessagesQueueRef.current.length === 0) {
+      queueProcessingRef.current = false;
+      return;
+    }
+
+    const messageIdToDelete = failedMessagesQueueRef.current.shift();
+    setMessages((prev) =>
+      prev.filter((msg) => msg._id !== messageIdToDelete)
+    );
+
+    // Delete next message after 3 seconds
+    setTimeout(() => {
+      processFailedMessageQueue();
+    }, 3000);
+  }, []);
+
+  // Load messages (paginated)
   const loadMessages = useCallback(
     async (pageNum, prevHeight) => {
       if (loading) return;
@@ -75,7 +97,7 @@ export default function useChatMessages(friendId, userId) {
     [friendId, limit, loading]
   );
 
-  // Scroll handling
+  // Scroll handling (infinite scroll)
   const handleScroll = useCallback(() => {
     if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
     scrollTimeoutRef.current = setTimeout(() => {
@@ -91,7 +113,7 @@ export default function useChatMessages(friendId, userId) {
     }, 150);
   }, [loading, hasMore, loadMessages]);
 
-  // Copy message
+  // Copy message text
   const copyMessage = async (content) => {
     if (!content) return toast.error("No message to copy");
     const success = await copyToClipboard(content);
@@ -115,60 +137,52 @@ export default function useChatMessages(friendId, userId) {
     }
   };
 
-  // Send message
+  // Send message (optimistic UI + queue removal on fail)
   const sendMessage = () => {
+    if (!newMessage.trim() && !sendImage) return;
 
-    
-
-    if (newMessage.trim() || sendImage) {
-
-
-      console.log("userData in sendMessage:", userData);
-      if(userData.blockedUsers.includes(friendId)) {
-        toast.error("You have blocked this user");
-        return;
-      }
-
-      const optimistic = {
-        _id: `temp-${Date.now()}`,
-        content: newMessage.trim(),
-        image: sendImage ? createFilePreview(sendImage) : null,
-        sender: userId,
-        receiver: friendId,
-        createdAt: new Date().toISOString(),
-        status: "sent",
-      };
-
-      setMessages((prev) => [...prev, optimistic]);
-      setNewMessage("");
-      setSendImage(null);
-      setTimeout(() => scrollToBottom(chatBoxRef.current, true), 100);
-
-      sendMessageMutation.mutate(
-        { receiverId: friendId, content: optimistic.content, image: sendImage },
-        {
-          onSuccess: (data) => {
-            setMessages((prev) =>
-              prev.map((msg) =>
-                msg._id === optimistic._id
-                  ? { ...data.message, status: "sent" }
-                  : msg
-              )
-            );
-          },
-          onError: () => {
-            setMessages((prev) =>
-              prev.map((msg) =>
-                msg._id === optimistic._id
-                  ? {}
-                  : msg
-              )
-            );
-            toast.error("Send failed");
-          },
-        }
-      );
+    if (userData.blockedUsers.includes(friendId)) {
+      toast.error("You have blocked this user");
+      return;
     }
+
+    const optimistic = {
+      _id: `temp-${Date.now()}`,
+      content: newMessage.trim(),
+      image: sendImage ? createFilePreview(sendImage) : null,
+      sender: userId,
+      receiver: friendId,
+      createdAt: new Date().toISOString(),
+      status: "sent",
+    };
+
+    setMessages((prev) => [...prev, optimistic]);
+    setNewMessage("");
+    setSendImage(null);
+    setSending(true);
+    setTimeout(() => scrollToBottom(chatBoxRef.current, true), 100);
+
+    sendMessageApi({ receiverId: friendId, content: optimistic.content, image: sendImage })
+      .then((data) => {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg._id === optimistic._id
+              ? { ...data.message, status: "sent" }
+              : msg
+          )
+        );
+      })
+      .catch(() => {
+        toast.error("Send failed");
+        failedMessagesQueueRef.current.push(optimistic._id);
+        if (!queueProcessingRef.current) {
+          queueProcessingRef.current = true;
+          setTimeout(() => {
+            processFailedMessageQueue();
+          }, 3000);
+        }
+      })
+      .finally(() => setSending(false));
   };
 
   // Socket listeners
@@ -227,7 +241,9 @@ export default function useChatMessages(friendId, userId) {
   // Mark read
   useEffect(() => {
     if (friendId && userId) {
-      markAsReadMutation.mutate(friendId);
+      markAsRead(friendId).catch((err) =>
+        console.error("Error marking as read:", err)
+      );
     }
   }, [friendId, userId]);
 
@@ -246,7 +262,7 @@ export default function useChatMessages(friendId, userId) {
     handleScroll,
     loading,
     hasMore,
-    sendMessageMutation,
+    sending,
     userId,
   };
 }

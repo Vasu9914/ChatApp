@@ -1,14 +1,14 @@
 import React, { useState, useContext, useEffect } from "react";
 import { UserContext } from "../contexts/UserContext";
-import { useUpdateProfile } from "../hooks/useUpdateProfile";
 import { toast } from "react-toastify";
 import { GlobalContext } from "../contexts/GlobalContext";
 import { getInitials } from "../utils/helpers.js";
+import { updateProfile as updateProfileAPI } from "../api/authApi";
 
 const Profile = () => {
-  const { userData } = useContext(UserContext);
+  const { userData, setUserData } = useContext(UserContext);
   const { navigate } = useContext(GlobalContext);
-  const { updateProfile, isLoading } = useUpdateProfile();
+  const [isLoading, setIsLoading] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
@@ -65,12 +65,33 @@ const Profile = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setIsLoading(true);
 
-    const result = await updateProfile(formData, avatar);
-    if (result.success) {
-      setIsEditing(false);
-      setAvatar(null);
-      navigate("/");
+    try {
+      const formDataToSend = new FormData();
+      formDataToSend.append("name", formData.name);
+      formDataToSend.append("email", formData.email);
+      formDataToSend.append("status", formData.status);
+      if (avatar) {
+        formDataToSend.append("profileImage", avatar);
+      }
+
+      const response = await updateProfileAPI(formDataToSend);
+      if (response.success) {
+        setUserData(response.user);
+        toast.success("Profile updated successfully!");
+        setIsEditing(false);
+        setAvatar(null);
+        navigate("/");
+      } else {
+        toast.error(response.message || "Failed to update profile");
+      }
+    } catch (error) {
+      const errorMessage =
+        error.response?.data?.message || "Failed to update profile";
+      toast.error(errorMessage);
+    } finally {
+      setIsLoading(false);
     }
   };
 

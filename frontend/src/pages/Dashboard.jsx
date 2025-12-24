@@ -12,10 +12,8 @@ import AddFriendModal from "../components/AddFriendModal.jsx";
 import Chat from "../components/Chat.jsx";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
 import { UserContext } from "../contexts/UserContext.jsx";
-import { useDeleteFriendMutation } from "../hooks/useDeleteFriend.js";
-import { useMarkAsRead } from "../hooks/useMarkAsRead.js";
-import { useSendMessage } from "../hooks/useSendMessage.js";
-import useSocketStatus from "../hooks/useSocketStatus.js";
+import { deleteFriend } from "../api/friendApi.js";
+import { markAsRead } from "../api/messagesApi.js";
 import socket from "../services/socket.js";
 const Dashboard = () => {
   const { friendData, userData, isLoadingFriends, setUserData, resetUnreadCount,setFriendData } =
@@ -23,8 +21,6 @@ const Dashboard = () => {
   const { setToken } = useContext(GlobalContext);
 
   const { navigate } = useContext(GlobalContext);
-
-  useSocketStatus();
 
   const [selectedFriend, setSelectedFriend] = useState(null);
   const [message, setMessage] = useState("");
@@ -37,9 +33,6 @@ const Dashboard = () => {
   const [isAddOptionOpen, setIsAddOptionOpen] = useState(false);
   const [OnlineStatus, setOnlineStatus] = useState(false);
   const [lastSeen, setLastSeen] = useState(null);
-  const sendMessageMutation = useSendMessage();
-  const markAsReadMutation = useMarkAsRead();
-  const deleteFriendMutation = useDeleteFriendMutation();
   const [allFriendData, setAllFriendData] = useState(friendData);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -71,17 +64,20 @@ const Dashboard = () => {
     setIsFriendMenuOpen((prev) => !prev);
   };
 
-  const handleDeleteFriend = (friendId) => {
-    deleteFriendMutation.mutate(friendId, {
-      onSuccess: () => {
+  const handleDeleteFriend = async (friendId) => {
+    try {
+      const res = await deleteFriend(friendId);
+      if (res?.success) {
+        toast.success(res.message || "Friend deleted");
         setSelectedFriend(null);
         navigate("/");
-      },
-      onError: (error) => {
-        console.error("Delete friend error:", error);
-        toast.error("Failed to delete friend");
-      },
-    });
+      } else {
+        toast.error(res?.message || "Failed to delete friend");
+      }
+    } catch (error) {
+      console.error("Delete friend error:", error);
+      toast.error("Failed to delete friend");
+    }
   };
 
   const fetchRequests = async () => {
@@ -163,7 +159,9 @@ const Dashboard = () => {
 
   useEffect(() => {
     if (selectedFriend) {
-      markAsReadMutation.mutate(selectedFriend._id);
+      markAsRead(selectedFriend._id).catch((err) =>
+        console.error("markAsRead error", err)
+      );
       setSelectedOption(null);
       setMessageidDropdown(null);
       setMessageid(null);

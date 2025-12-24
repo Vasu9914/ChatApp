@@ -1,12 +1,12 @@
 import React, { useState } from "react";
-import { useAddFriend } from "../hooks/useAddFriend.js";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
+import { addFriend } from "../api/friendApi.js";
 
 const AddFriend = () => {
   const [email, setEmail] = useState("");
   const [isValidEmail, setIsValidEmail] = useState(true);
-  const addFriendMutation = useAddFriend();
+  const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
   // Email validation function
@@ -35,47 +35,41 @@ const AddFriend = () => {
       return;
     }
 
-    addFriendMutation.mutate(
-      { email: email.trim() },
-      {
-        onSuccess: (data) => {
-          toast.success(`${data.friend.name} added as friend successfully!`);
-          setEmail("");
-          // Optionally navigate back to dashboard
-          setTimeout(() => {
-            navigate("/");
-          }, 2000);
-        },
-        onError: (error) => {
-          console.error("Add friend error:", error);
-          let errorMessage = "Failed to add friend. Please try again.";
+    setIsLoading(true);
+    addFriend(email.trim())
+      .then((data) => {
+        toast.success(`${data.friend.name} added as friend successfully!`);
+        setEmail("");
+        setTimeout(() => navigate("/"), 2000);
+      })
+      .catch((error) => {
+        console.error("Add friend error:", error);
+        let errorMessage = "Failed to add friend. Please try again.";
 
-          if (error.response?.data?.message) {
-            const backendMessage = error.response.data.message;
-            // Customize error messages for better UX
-            switch (backendMessage) {
-              case "Friend not found":
-                errorMessage =
-                  "No user found with this email address. Please check and try again.";
-                break;
-              case "Friend already added":
-                errorMessage = "This user is already in your friend list!";
-                break;
-              case "You cannot add yourself as a friend":
-                errorMessage = "You cannot add yourself as a friend 😊";
-                break;
-              case "Email is required to add a friend":
-                errorMessage = "Please enter an email address.";
-                break;
-              default:
-                errorMessage = backendMessage;
-            }
+        if (error.response?.data?.message) {
+          const backendMessage = error.response.data.message;
+          switch (backendMessage) {
+            case "Friend not found":
+              errorMessage =
+                "No user found with this email address. Please check and try again.";
+              break;
+            case "Friend already added":
+              errorMessage = "This user is already in your friend list!";
+              break;
+            case "You cannot add yourself as a friend":
+              errorMessage = "You cannot add yourself as a friend 😊";
+              break;
+            case "Email is required to add a friend":
+              errorMessage = "Please enter an email address.";
+              break;
+            default:
+              errorMessage = backendMessage;
           }
+        }
 
-          toast.error(errorMessage);
-        },
-      }
-    );
+        toast.error(errorMessage);
+      })
+      .finally(() => setIsLoading(false));
   };
 
   const handleKeyPress = (e) => {
@@ -130,7 +124,7 @@ const AddFriend = () => {
                   value={email}
                   onChange={handleEmailChange}
                   onKeyPress={handleKeyPress}
-                  disabled={addFriendMutation.isLoading}
+                  disabled={isLoading}
                   className={`appearance-none block w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm ${
                     !isValidEmail
                       ? "border-red-300 text-red-900 placeholder-red-300"
@@ -164,12 +158,10 @@ const AddFriend = () => {
             <div>
               <button
                 type="submit"
-                disabled={
-                  addFriendMutation.isLoading || !email.trim() || !isValidEmail
-                }
+                disabled={isLoading || !email.trim() || !isValidEmail}
                 className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors duration-200"
               >
-                {addFriendMutation.isLoading ? (
+                {isLoading ? (
                   <>
                     <svg
                       className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"
