@@ -132,17 +132,13 @@ const UserContextProvider = ({ children }) => {
     });
 
     socket.on("updatelastmessage",(data)=>{
-      console.log("updatelastmessage event received:", data);
-      console.log("Available friendIds:", friendData.map(f => f._id));
-      console.log("Looking for friendId:", data.friendId);
-      
       if (!data.friendId) {
         console.error("No friendId in updatelastmessage event data!");
         return;
       }
       
       setFriendData((prevFriends) => {
-        console.log("Updating lastMessage for friendId:", data.friendId);
+      
         return prevFriends.map((friend) => {
           if (friend._id === data.friendId) {
             console.log("Updating lastMessage for friend:", friend.name);
@@ -164,7 +160,7 @@ const UserContextProvider = ({ children }) => {
 
     // Handle friend request acceptance notifications
     socket.on("friendRequestAccepted", (data) => {
-      console.log("Friend request accepted:", data);
+      
       const { friend } = data;
       
       // Add the new friend to the friends list
@@ -199,7 +195,7 @@ const UserContextProvider = ({ children }) => {
 
     // Handle friend request rejection notifications
     socket.on("friendRequestRejected", (data) => {
-      console.log("Friend request rejected:", data);
+      
       
       // Update user data to remove from sent requests
       setUserData((prev) => ({
@@ -212,7 +208,7 @@ const UserContextProvider = ({ children }) => {
 
     // Handle incoming friend requests
     socket.on("friendRequestReceived", (data) => {
-      console.log("Friend request received:", data);
+      
       const { friend } = data;
       
       // Update user data to add to pending requests
@@ -236,6 +232,14 @@ const UserContextProvider = ({ children }) => {
       }));
 
       toast.success(`Friend request sent to ${friend.name}`);
+    });
+    socket.on("forceLogout", (data) => {
+      console.log("forceLogout event received:", data);
+      const { message } = data;
+      setUserData(null);
+      setToken(null);
+      navigate("/login");
+      toast.info(message || "You have been logged out");
     });
 
     return () => {

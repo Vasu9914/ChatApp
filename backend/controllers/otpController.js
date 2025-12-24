@@ -81,6 +81,9 @@ const resetPassword = async (req, res) => {
       userId: user._id,
       email: user.email,
     });
+    io.to(user._id.toString()).emit("forceLogout", {
+      message: "You have been logged out due to password reset",
+    });
 
     console.log("Password reset successfully for email:", email);
     return res.json({

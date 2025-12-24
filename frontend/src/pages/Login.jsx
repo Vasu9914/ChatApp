@@ -52,7 +52,7 @@ const Login = () => {
     <div className="flex flex-col md:flex-row h-screen w-full bg-gray-50">
       {/* Right Login Form Section */}
       <div className="w-full  flex items-center justify-center bg-white p-6">
-        <div className="w-full max-w-md">
+        <div className="w-full max-w-md bg-white p-8 rounded-2xl border border-gray-200 shadow-md">
           {/* Header */}
           <div className="text-center mb-8">
             <h2 className="text-3xl font-bold text-gray-800 mb-2"> Login</h2>

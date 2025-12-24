@@ -17,9 +17,10 @@ axiosInstance.interceptors.request.use((config) => {
 axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
-    // If token expired → redirect to login
-    if (error.response?.status === 401) {
-      console.warn("Unauthorized, logging out...");
+    // If token expired → redirect to login (only if a token exists to avoid nuking the login form)
+    const hasToken = Boolean(localStorage.getItem("token"));
+    if (error.response?.status === 401 && hasToken) {
+      console.warn("Unauthorized, logging out..."); 
       localStorage.removeItem("token");
       window.location.href = "/login";
     }
