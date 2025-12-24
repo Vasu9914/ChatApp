@@ -19,39 +19,31 @@ export default function useChatMessages(friendId, userId) {
 
   // UI state
   const [messages, setMessages] = useState([]);
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [newMessage, setNewMessage] = useState("");
-  const [dropdownId, setDropdownId] = useState(null);
-  const [sendImage, setSendImage] = useState(null);
+  const [ui, setUi] = useState({
+    page: 0,
+    hasMore: true,
+    loading: false,
+    sending: false,
+    newMessage: "",
+    dropdownId: null,
+    sendImage: null,
+  });
+
+  // Shorthand accessors to keep rest of code unchanged
+  const { page, hasMore, loading, sending, newMessage, dropdownId, sendImage } = ui;
+  const setPage = (val) => setUi((u) => ({ ...u, page: typeof val === "function" ? val(u.page) : val }));
+  const setHasMore = (val) => setUi((u) => ({ ...u, hasMore: typeof val === "function" ? val(u.hasMore) : val }));
+  const setLoading = (val) => setUi((u) => ({ ...u, loading: typeof val === "function" ? val(u.loading) : val }));
+  const setSending = (val) => setUi((u) => ({ ...u, sending: typeof val === "function" ? val(u.sending) : val }));
+  const setNewMessage = (val) => setUi((u) => ({ ...u, newMessage: typeof val === "function" ? val(u.newMessage) : val }));
+  const setDropdownId = (val) => setUi((u) => ({ ...u, dropdownId: typeof val === "function" ? val(u.dropdownId) : val }));
+  const setSendImage = (val) => setUi((u) => ({ ...u, sendImage: typeof val === "function" ? val(u.sendImage) : val }));
 
   // Refs
   const chatBoxRef = useRef(null);
   const scrollTimeoutRef = useRef(null);
-  const failedMessagesQueueRef = useRef([]);
-  const queueProcessingRef = useRef(false);
 
   const limit = 12;
-
-  // Process failed messages queue one by one
-  const processFailedMessageQueue = useCallback(() => {
-    if (failedMessagesQueueRef.current.length === 0) {
-      queueProcessingRef.current = false;
-      return;
-    }
-
-    const messageIdToDelete = failedMessagesQueueRef.current.shift();
-    setMessages((prev) =>
-      prev.filter((msg) => msg._id !== messageIdToDelete)
-    );
-
-    // Delete next message after 3 seconds
-    setTimeout(() => {
-      processFailedMessageQueue();
-    }, 3000);
-  }, []);
 
   // Load messages (paginated)
   const loadMessages = useCallback(
@@ -157,9 +149,7 @@ export default function useChatMessages(friendId, userId) {
     };
 
     setMessages((prev) => [...prev, optimistic]);
-    setNewMessage("");
-    setSendImage(null);
-    setSending(true);
+    setUi((u) => ({ ...u, newMessage: "", sendImage: null, sending: true }));
     setTimeout(() => scrollToBottom(chatBoxRef.current, true), 100);
 
     sendMessageApi({ receiverId: friendId, content: optimistic.content, image: sendImage })
@@ -174,13 +164,7 @@ export default function useChatMessages(friendId, userId) {
       })
       .catch(() => {
         toast.error("Send failed");
-        failedMessagesQueueRef.current.push(optimistic._id);
-        if (!queueProcessingRef.current) {
-          queueProcessingRef.current = true;
-          setTimeout(() => {
-            processFailedMessageQueue();
-          }, 3000);
-        }
+        setMessages((prev) => prev.filter((msg) => msg._id !== optimistic._id));
       })
       .finally(() => setSending(false));
   };
@@ -188,10 +172,14 @@ export default function useChatMessages(friendId, userId) {
   // Socket listeners
   useEffect(() => {
     socket.on("newMessage", (msg) => {
-      const senderId = msg.senderId || msg.sender;
-      const receiverId = msg.receiverId || msg.receiver;
-      if (senderId === userId) return;
-      if (senderId === friendId && receiverId === userId) {
+      // Backend emits sender/receiver; fall back to senderId/receiverId for safety
+      const sender = String(msg.sender || msg.senderId || "");
+      const receiver = String(msg.receiver || msg.receiverId || "");
+
+      // Ignore echoes of our own sent messages
+      if (sender === String(userId)) return;
+
+      if (sender === String(friendId) && receiver === String(userId)) {
         setMessages((prev) => {
           if (prev.find((m) => m._id === msg._id)) return prev;
           return [...prev, msg];
@@ -213,16 +201,14 @@ export default function useChatMessages(friendId, userId) {
   // Chat clear
   useEffect(() => {
     const handleClear = (data) => {
-
-      // console.log("handleClear data:", data);
       if (
         (data.userId === userId && data.friendId === friendId) ||
         (data.userId === friendId && data.friendId === userId)
       ) {
         setMessages([]);
-        toast.success("Chat cleared");
       }
     };
+
     socket.on("chatCleared", handleClear);
     return () => socket.off("chatCleared", handleClear);
   }, [friendId, userId]);
@@ -230,8 +216,7 @@ export default function useChatMessages(friendId, userId) {
   // Initial load
   useEffect(() => {
     setMessages([]);
-    setPage(0);
-    setHasMore(true);
+    setUi((u) => ({ ...u, page: 0, hasMore: true }));
     loadMessages(0);
     if (friendId) {
       socket.emit("joinChatRoom", { myId: userId, friendId });

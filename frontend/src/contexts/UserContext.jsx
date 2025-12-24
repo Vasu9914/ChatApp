@@ -88,8 +88,6 @@ const UserContextProvider = ({ children }) => {
   useEffect(() => {
     if (token) {
       getUserData(); // This will also call getFriendLastMessage
-    } else {
-      setUserData(null);
     }
   }, [token]);
 

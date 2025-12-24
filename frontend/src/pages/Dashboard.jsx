@@ -1,6 +1,18 @@
 import { useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import {
+  FiMoreVertical,
+  FiUser,
+  FiLogOut,
+  FiPlus,
+  FiSearch,
+  FiRefreshCw,
+  FiCheck,
+  FiX,
+  FiTrash2,
+  FiSlash
+} from "react-icons/fi";
+import {
   blockFriend,
   getOnlineStatus,
   unblockFriend,
@@ -49,8 +61,6 @@ const Dashboard = () => {
       const response = await clearChatAPI(selectedFriend._id);
       if (response.success) {
         toast.success("Chat cleared successfully");
-        // The socket event will handle clearing the messages in the UI
-        // No need for queryClient since we're removing React Query
       } else {
         toast.error(response.message || "Failed to clear chat");
       }
@@ -351,7 +361,7 @@ const Dashboard = () => {
 
   if (!userData) {
     return (
-      <div className="flex h-screen bg-gray-100">
+      <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200">
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mb-4"></div>
@@ -382,9 +392,9 @@ const Dashboard = () => {
 
 
   return (
-    <div className="flex h-screen bg-gray-100">
+    <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200">
       {/* Sidebar - Friends List */}
-      <div className="w-80 bg-white border-r border-gray-300 flex flex-col">
+      <div className="w-80 bg-white/90 backdrop-blur border-r border-gray-200 flex flex-col shadow-sm">
         {/* Tabs for Friends / Blocked Friends */}
         <div className="flex flex-row border-b border-gray-200">
           <button
@@ -427,65 +437,69 @@ const Dashboard = () => {
             Blocked
           </button>
         </div>
-        <div className="p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-gray-800">
-            Chats
-            <span className="text-sm">{userData?.email}</span>
-          </h2>
-          <div className="relative">
-            {/* Button to toggle menu */}
-            <button
-              onClick={() => setIsAddOptionOpen((prev) => !prev)}
-              className="p-2 rounded-full hover:bg-gray-100"
-            >
-              ⋮ 
-            </button>
-
-            {/* Dropdown menu */}
-            {isAddOptionOpen && (
-              <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50">
-                <button
-                  className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
-                  onClick={() => {
-                    setShowAddFriendModal(true);
-                    setIsAddOptionOpen(false);
-                  }}
-                >
-                  Add Friend
-                </button>
-                <button
-                  className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
-                  onClick={() => {
-                    setIsAddOptionOpen(false);
-                    navigate("/profile");
-                  }}
-                >
-                  Profile
-                </button>
-
-                <button
-                  className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
-                  onClick={() => {
-                    setIsAddOptionOpen(false);
-                    setToken(null);
-                    navigate("/login");
-                  }}
-                >
-                  Logout
-                </button>
-
-              </div>
-            )}
+        <div className="relative z-50 p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-semibold text-gray-800 leading-tight">Chats</h2>
+            <p className="text-xs text-gray-500">{userData?.email}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <button
+                onClick={() => setIsAddOptionOpen((prev) => !prev)}
+                className="p-2 rounded-full hover:bg-gray-100"
+                aria-label="Open menu"
+              >
+                <FiMoreVertical className="text-gray-700" />
+              </button>
+              {isAddOptionOpen && (
+                <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 border pointer-events-auto">
+                  <button
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                    onClick={() => {
+                      setShowAddFriendModal(true);
+                      setIsAddOptionOpen(false);
+                    }}
+                  >
+                    <FiPlus /> Add Friend
+                  </button>
+                  <button
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                    onClick={() => {
+                      setIsAddOptionOpen(false);
+                      navigate("/profile");
+                    }}
+                  >
+                    <FiUser /> Profile
+                  </button>
+                  <button
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                    onClick={() => {
+                      setIsAddOptionOpen(false);
+                      const confirmed = window.confirm("Log out now?");
+                      if (confirmed) {
+                        setToken(null);
+                        navigate("/login");
+                      }
+                    }}
+                  >
+                    <FiLogOut /> Logout
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
         <div className="p-3">
-          <input
-            type="text"
-            placeholder="Search or start new chat"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:bg-white"
-          />
+          <div className="relative">
+            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search or start new chat"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:bg-white"
+            />
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
@@ -496,7 +510,8 @@ const Dashboard = () => {
             </div>
           ) : activeTab === "friends" ? (
             filteredFriends.length === 0 ? (
-              <div className="p-4 text-center text-gray-500">
+              <div className="p-6 text-center text-gray-500">
+                <div className="text-3xl mb-2">🔎</div>
                 No friends found
               </div>
             ) : (
@@ -525,16 +540,18 @@ const Dashboard = () => {
                     />
                   </div>
                   <div className="ml-3 flex-1 min-w-0">
-                    <h3
-                      className={`text-sm font-medium truncate ${
-                        selectedFriend?._id === friend._id
-                          ? "text-green-700 font-semibold"
-                          : "text-gray-900"
-                      }`}
-                    >
-                      {friend.name}
-                      {friend.email}
-                    </h3>
+                    <div className="flex items-center gap-2">
+                      <h3
+                        className={`text-sm font-semibold truncate ${
+                          selectedFriend?._id === friend._id
+                            ? "text-green-700"
+                            : "text-gray-900"
+                        }`}
+                      >
+                        {friend.name || "Unknown"}
+                      </h3>
+                      <span className="text-[10px] text-gray-400 truncate">{friend.email}</span>
+                    </div>
                     <p
                       className={`text-xs truncate mt-1 ${
                         selectedFriend?._id === friend._id
@@ -550,7 +567,7 @@ const Dashboard = () => {
                   </div>
                   <div className="flex flex-col items-end ml-2">
                     {friend.unreadCount > 0 && (
-                      <span className="bg-red-500 text-white text-xs rounded-full px-2 py-1 mb-1">
+                      <span className="bg-red-500 text-white text-xs rounded-full px-2 py-1 mb-1 shadow">
                         {friend.unreadCount}
                       </span>
                     )}
@@ -570,7 +587,8 @@ const Dashboard = () => {
             )
           ) : activeTab === "blocked" ? (
             blockedFriends.length === 0 ? (
-              <div className="p-4 text-center text-gray-500">
+              <div className="p-6 text-center text-gray-500">
+                <div className="text-3xl mb-2">🛡️</div>
                 No blocked friends
               </div>
             ) : (
@@ -601,7 +619,7 @@ const Dashboard = () => {
                   <div className="ml-3 flex-1 min-w-0">
                     <h3 className="text-sm font-semibold truncate text-red-700">
                       {friend.name}
-                      {friend.email}
+                      <span className="ml-2 text-[10px] text-red-500">{friend.email}</span>
                     </h3>
                     <p className="text-xs truncate mt-1 text-red-500">Blocked</p>
                   </div>
@@ -616,9 +634,9 @@ const Dashboard = () => {
                 <button
                   onClick={fetchRequests}
                   disabled={isLoadingRequests}
-                  className="px-3 py-1 text-sm bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-3 py-1 text-sm bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
                 >
-                  {isLoadingRequests ? "⟳" : "↻"} Refresh
+                  <FiRefreshCw className={isLoadingRequests ? "animate-spin" : ""} /> Refresh
                 </button>
               </div>
               
@@ -632,7 +650,8 @@ const Dashboard = () => {
                     <div className="text-gray-500">Loading requests...</div>
                   </div>
                 ) : !requestsData?.pendingRequests || requestsData.pendingRequests.length === 0 ? (
-                  <div className="p-4 text-center text-gray-500">
+                  <div className="p-6 text-center text-gray-500">
+                    <div className="text-3xl mb-2">📭</div>
                     No pending requests
                   </div>
                 ) : (
@@ -665,14 +684,14 @@ const Dashboard = () => {
                             className="w-8 h-8 bg-green-500 text-white rounded-full hover:bg-green-600 transition-colors flex items-center justify-center"
                             title="Accept Request"
                           >
-                            ✅
+                            <FiCheck />
                           </button>
                           <button
                             onClick={() => FriendRequestResponseCall(request._id, 'reject')}
                             className="w-8 h-8 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors flex items-center justify-center"
                             title="Reject Request"
                           >
-                            ❌
+                            <FiX />
                           </button>
                         </div>
                       </div>
@@ -686,7 +705,8 @@ const Dashboard = () => {
                     Sent Requests ({requestsData?.sentRequests?.length || 0})
                   </h3>
                   {!requestsData?.sentRequests || requestsData.sentRequests.length === 0 ? (
-                    <div className="p-4 text-center text-gray-500">
+                    <div className="p-6 text-center text-gray-500">
+                      <div className="text-3xl mb-2">📤</div>
                       No sent requests
                     </div>
                   ) : (
@@ -732,7 +752,7 @@ const Dashboard = () => {
         {selectedFriend ? (
           <div className="flex-1 flex flex-col h-full">
             {/* Chat Header */}
-            <div className="bg-gray-50 border-b border-gray-200 px-4 py-3 flex items-center justify-between">
+            <div className="relative z-50 bg-white/80 backdrop-blur border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
               <div className="flex items-center">
                 <div className="relative">
                   <img
@@ -740,7 +760,9 @@ const Dashboard = () => {
                     alt={selectedFriend.name}
                     className="w-10 h-10 rounded-full object-cover"
                   />
-                  <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 rounded-full border-2 border-white"></div>
+                  {OnlineStatus && (
+                    <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 rounded-full border-2 border-white"></div>
+                  )}
                 </div>
                 <div className="ml-3">
                   <h3 className="text-lg font-medium text-gray-900">
@@ -755,7 +777,7 @@ const Dashboard = () => {
                       ) : OnlineStatus ? (
                         "Online"
                       ) : (
-                        ""
+                        lastSeen ? `Last seen ${new Date(lastSeen).toLocaleString()}` : ""
                       )}
                     </span>
                   </p>
@@ -767,53 +789,53 @@ const Dashboard = () => {
                   onClick={toggleFriendMenu}
                   className="p-2 rounded-full hover:bg-gray-100"
                 >
-                  ⋮
+                  <FiMoreVertical />
                 </button>
 
                 {isFriendMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 border">
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 border pointer-events-auto">
                     <button
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                      className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
                       onClick={() => {
                         // Add clear chat functionality
                         setIsFriendMenuOpen(false);
                         clearChat();
                       }}
                     >
-                      Clear Chat
+                      <FiTrash2 /> Clear Chat
                     </button>
                     <button
-                      className="block px-4 py-2 text-sm text-red-600 hover:bg-gray-100 w-full text-left"
+                      className="flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-gray-100 w-full text-left"
                       onClick={() => {
                         handleDeleteFriend(selectedFriend._id);
                         setIsFriendMenuOpen(false);
                         updateChanges(selectedFriend._id, "deleted");
                       }}
                     >
-                      Delete Friend
+                      <FiTrash2 /> Delete Friend
                     </button>
 
                     {activeTab === "friends" ? (
                       <button
-                        className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                        className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
                         onClick={() => {
                           handleBlockUser(selectedFriend._id);
                           setIsFriendMenuOpen(false);
                           setSelectedFriend(null);
                         }}
                       >
-                        Block User
+                        <FiSlash /> Block User
                       </button>
                     ) : (
                       <button
-                        className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                        className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
                         onClick={() => {
                           handleUnblockUser(selectedFriend._id);
                           setIsFriendMenuOpen(false);
                           setSelectedFriend(null);
                         }}
                       >
-                        Unblock User
+                        <FiSlash /> Unblock User
                       </button>
                     )}
                   </div>
@@ -853,14 +875,17 @@ const Dashboard = () => {
           </div>
         ) : (
           /* Welcome Screen */
-          <div className="flex-1 flex items-center justify-center bg-gray-50">
+          <div className="flex-1 flex items-center justify-center bg-white/70 backdrop-blur">
             <div className="text-center">
-              <h2 className="text-2xl font-medium text-gray-900 mb-2">
-                Welcome to Chat App
-              </h2>
-              <p className="text-gray-500">
-                Select a friend from the sidebar to start chatting
-              </p>
+              <div className="text-5xl mb-4">💬</div>
+              <h2 className="text-2xl font-semibold text-gray-900 mb-2">Welcome to Chat App</h2>
+              <p className="text-gray-500 mb-4">Select a friend from the sidebar to start chatting</p>
+              <button
+                onClick={() => setShowAddFriendModal(true)}
+                className="inline-flex items-center gap-2 bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600"
+              >
+                <FiPlus /> Add Friend
+              </button>
             </div>
           </div>
         )}
