@@ -4,6 +4,7 @@ import { v2 as cloudinary } from "cloudinary";
 import { redisClient } from "../config/redisClient.js";
 import mongoose from "mongoose";
 import { validateEmail, validateName } from "../utils/validation.js";
+import { getIO } from "../config/socket.js";
 // sign up
 const   SignUp = async (req, res) => {
   const { name, email, password, status } = req.body || {};
@@ -247,7 +248,7 @@ const AddFriend = async (req, res) => {
     await user.save();
     await friend.save();
 
-      io.to(friend._id.toString()).emit("friendRequestReceived", {
+      getIO().to(friend._id.toString()).emit("friendRequestReceived", {
         friend: {
           _id: user._id,
           name: user.name,
@@ -260,7 +261,7 @@ const AddFriend = async (req, res) => {
       });
       console.log("Emitted friendRequestReceived event to:", friend._id);
 
-      io.to(userId.toString()).emit("friendRequestSent", {
+      getIO().to(userId.toString()).emit("friendRequestSent", {
         friend: {
           _id: friend._id,
           name: friend.name,
@@ -477,10 +478,10 @@ const deleteFriend = async (req, res) => {
     await friend.save();
     console.log("Friend removed from user's friend list:", friendId);
     console.log("Emitting friendDeleted event to user:", userId);
-    io.to(userId.toString()).emit("friendDeleted", {
+    getIO().to(userId.toString()).emit("friendDeleted", {
       friendId,
     }); // Notify the user that a friend has been deleted
-    io.to(friendId.toString()).emit("friendDeleted", {
+    getIO().to(friendId.toString()).emit("friendDeleted", {
       friendId: userId,
     });
     return res.status(200).json({
@@ -594,16 +595,32 @@ const blockUser = async (req, res) => {
     user.friends = (user.friends || []).filter(id => id.toString() !== friendId.toString());
     
     await user.save();
+    
+    // Fetch updated user with populated friends and blockedUsers
+    const updatedUser = await userModel.findById(userId).populate([
+      { path: "friends", select: "name email avatar status" },
+      { path: "blockedUsers", select: "name email avatar status" }
+    ]);
+    
+    // Emit socket event to blocked user that they were blocked
+    getIO().to(friendId.toString()).emit("userBlocked", {
+      userId: userId,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+      }
+    });
+    
+    // Emit socket event to blocker confirming block
+    getIO().to(userId.toString()).emit("userBlockedSuccess", {
+      friendId: friendId,
+    });
+    
     return res.status(200).json({
       success: true,
       message: "User blocked successfully",
-      user: {
-        _id: friend._id,
-        name: friend.name,
-        email: friend.email,
-        avatar: friend.avatar,
-        status: friend.status,
-      },
+      user: updatedUser,
     });
   } catch {
     return res.status(500).json({
@@ -650,17 +667,42 @@ const unblockUser = async (req, res) => {
     // Remove friend from user's blocked list
     user.blockedUsers = user.blockedUsers || [];
     user.blockedUsers.pull(friendId);
+    
+    // Add friend back to friends list
+    user.friends = user.friends || [];
+    if (!user.friends.includes(friendId)) {
+      user.friends.push(friendId);
+    }
+    
     await user.save();
+    
+    // Fetch updated user with populated friends
+    const updatedUser = await userModel.findById(userId).populate([
+      { path: "friends", select: "name email avatar status" },
+      { path: "blockedUsers", select: "name email avatar status" }
+    ]);
+    
+    // Emit socket event to unblocked user to add blocker back to their friends
+    getIO().to(friendId.toString()).emit("userUnblocked", {
+      userId: userId,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar,
+        status: user.status,
+      }
+    });
+    
+    // Emit socket event to blocker that unblock was successful
+    getIO().to(userId.toString()).emit("userUnblockedSuccess", {
+      friendId: friendId,
+    });
+    
     return res.status(200).json({
       success: true,
       message: "User unblocked successfully",
-      user: {
-        _id: friend._id,
-        name: friend.name,
-        email: friend.email,
-        avatar: friend.avatar,
-        status: friend.status,
-      },
+      user: updatedUser,
     });
   } catch {
     return res.status(500).json({
@@ -782,7 +824,7 @@ const acceptRequest = async (req, res) => {
     const io = req.app.get('io');
     if (io) {
       // Notify the requester that their request was accepted
-      io.to(friendId).emit('friendRequestAccepted', {
+      getIO().to(friendId).emit('friendRequestAccepted', {
         friendId: userId,
         friend: {
           _id: user._id,
@@ -794,7 +836,7 @@ const acceptRequest = async (req, res) => {
       });
       
       // Notify the user who accepted about the new friend
-      io.to(userId.toString()).emit('newFriendAdded', {
+      getIO().to(userId.toString()).emit('newFriendAdded', {
         friendId: friendId,
         friend: {
           _id: requester._id,
@@ -805,17 +847,19 @@ const acceptRequest = async (req, res) => {
         }
       });
     }
+
+    // Fetch updated user with populated friends
+    const updatedUser = await userModel.findById(userId).populate([
+      { path: "friends", select: "name email avatar status" },
+      { path: "blockedUsers", select: "name email avatar status" },
+      { path: "pendingRequests", select: "name email avatar status" },
+      { path: "sentRequests", select: "name email avatar status" }
+    ]);
     
     return res.status(200).json({
       success: true,
       message: "Friend request accepted successfully",
-      friend: {
-        _id: requester._id,
-        name: requester.name,
-        email: requester.email,
-        avatar : requester.avatar,
-        status : requester.status
-      },
+      user: updatedUser,
     });
   }
   catch (error) {
@@ -893,15 +937,24 @@ const rejectRequest = async (req, res) => {
     // Emit socket event to notify the requester that their request was rejected
     const io = req.app.get('io');
     if (io) {
-      io.to(friendId).emit('friendRequestRejected', {
+      getIO().to(friendId).emit('friendRequestRejected', {
         friendId: userId,
         message: 'Your friend request was rejected'
       });
     }
+
+    // Fetch updated user with populated data
+    const updatedUser = await userModel.findById(userId).populate([
+      { path: "friends", select: "name email avatar status" },
+      { path: "blockedUsers", select: "name email avatar status" },
+      { path: "pendingRequests", select: "name email avatar status" },
+      { path: "sentRequests", select: "name email avatar status" }
+    ]);
     
     return res.status(200).json({
       success: true,
       message: "Friend request rejected successfully",
+      user: updatedUser,
     });
   }
   catch (error) {

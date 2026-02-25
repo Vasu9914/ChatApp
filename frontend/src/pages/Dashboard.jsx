@@ -51,7 +51,7 @@ const Dashboard = () => {
       toast.success("Friend deleted successfully!");
     } catch (error) {
       console.error("Error deleting friend:", error);
-      toast.error("Failed to delete friend");
+      
     }
   };
 
@@ -93,10 +93,10 @@ const Dashboard = () => {
         blockedUsers: [...prev.blockedUsers, friendId],
       }));
       setSelectedFriend(null);
-      toast.success("User blocked successfully!");
+      
     } catch (error) {
       console.error("Error blocking user:", error);
-      toast.error("Failed to block user");
+      
     }
   };
 
@@ -373,6 +373,7 @@ const Dashboard = () => {
                 friendId={selectedFriend._id}
                 userId={userData?._id}
                 friendData={selectedFriend}
+                onBlockUser={() => setSelectedFriend(null)}
               />
             )}
           </div>

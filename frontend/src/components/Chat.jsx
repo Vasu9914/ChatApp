@@ -1,16 +1,19 @@
-import { use, useEffect, useState } from "react";
+import { use, useContext, useEffect, useRef, useState } from "react";
 import { getMessages, clearChat } from "../api/messagesApi.js";
 import MessageList from "./MessageList.jsx";
 import MessageInput from "./MessageInput.jsx";
 import socket from "../services/socket.js";
 import { toast } from "react-toastify";
 import API from "../api/index.js";
+import { UserContext } from "../contexts/UserContext.jsx";
 
-export default function Chat({ friendId, userId, friendData }) {
+export default function Chat({ friendId, userId, friendData, onBlockUser }) {
+  const { setFriendData, setUserData } = useContext(UserContext);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
+  const optionsRef = useRef(null);
 
   // Get friend info
   const friend = typeof friendData === 'object' && friendData._id ? friendData : {};
@@ -80,8 +83,49 @@ export default function Chat({ friendId, userId, friendData }) {
   const handleBlockUser = async () => {
     try {
       const response = await API.friend.blockFriend(friendId);
+      console.log("Block user response:", response);
+      
+      if (response.success && response.user) {
+        // Update userData with the complete user object from backend
+        setUserData(response.user);
+        // Update friendData by removing the blocked user
+        setFriendData((prevFriends) => 
+          prevFriends.filter(f => f._id !== friendId)
+        );
+        // Close the chat window
+        if (onBlockUser) {
+          onBlockUser();
+        }
+      }
     } catch (error) {
       console.error("Error blocking user:", error);
+    }
+  }
+
+  const handleDeleteFriend = async () => {
+    try {
+      const response = await API.friend.deleteFriend(friendId);
+      console.log("Delete friend response:", response);
+      
+      if (response.success) {
+        // Update userData with the complete user object from backend
+        setUserData((prev) => ({
+          ...prev,
+          friends: prev.friends.filter((id) => id !== friendId),
+        }));
+        // Update friendData by removing the deleted friend
+        setFriendData((prevFriends) => 
+          prevFriends.filter(f => f._id !== friendId)
+        );
+        
+        // Close the chat window
+        if (onBlockUser) {
+          onBlockUser();
+        }
+      }
+    } catch (error) {
+      console.error("Error deleting friend:", error);
+      toast.error("Failed to delete friend");
     }
   }
 
@@ -158,6 +202,22 @@ export default function Chat({ friendId, userId, friendData }) {
     };
   }, []);
 
+  // Handle click outside dropdown
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (optionsRef.current && !optionsRef.current.contains(event.target)) {
+        setShowOptions(false);
+      }
+    };
+
+    if (showOptions) {
+      document.addEventListener("mousedown", handleClickOutside);
+      return () => {
+        document.removeEventListener("mousedown", handleClickOutside);
+      };
+    }
+  }, [showOptions]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -203,7 +263,7 @@ export default function Chat({ friendId, userId, friendData }) {
           </div>
 
           {/* Options Menu */}
-          <div className="relative">
+          <div className="relative" ref={optionsRef}>
             <button
               onClick={() => setShowOptions(!showOptions)}
               className="p-2 hover:bg-gray-100 rounded-full transition text-gray-600"
@@ -232,11 +292,22 @@ export default function Chat({ friendId, userId, friendData }) {
                 <div className="border-t border-gray-200"></div>
                 <button
                   onClick={() => {
-                    handleBlockUser();
+                    handleDeleteFriend();
+                    setShowOptions(false);
                   }}
-                  className="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-700 transition text-sm font-medium"
+                  className="w-full text-left px-4 py-2 hover:bg-gray-100 text-orange-600 hover:text-orange-700 transition text-sm font-medium"
                 >
-                  ⛔ Block User
+                   Delete Friend
+                </button>
+                <div className="border-t border-gray-200"></div>
+                <button
+                  onClick={() => {
+                    handleBlockUser();
+                    setShowOptions(false);
+                  }}
+                  className="w-full text-left px-4 py-2 hover:bg-gray-100 text-red-700 hover:text-red-800 transition text-sm font-medium"
+                >
+                   Block User
                 </button>
               </div>
             )}

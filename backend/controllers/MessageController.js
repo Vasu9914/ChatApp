@@ -22,12 +22,53 @@ const getMessages = async (req, res) => {
     });
   }
 
-  // Parse integers and clamp values
-  let page = parseInt(req.query.page) || 1;
-  let limit = parseInt(req.query.limit) || 20;
-  page = Math.max(page, 1);
-
   try {
+    // Check if both users exist
+    const user = await userModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    const friend = await userModel.findById(friendId);
+    if (!friend) {
+      return res.status(404).json({
+        success: false,
+        message: "Friend not found"
+      });
+    }
+
+    // Check if user blocked friend
+    if (user.blockedUsers.includes(friendId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You have blocked this user",
+      });
+    }
+
+    // Check if friend blocked user
+    if (friend.blockedUsers.includes(userId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You are blocked by this user",
+      });
+    }
+
+    // Check if both are friends
+    if (!user.friends.includes(friendId) || !friend.friends.includes(userId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only view messages with friends",
+      });
+    }
+
+    // Parse integers and clamp values
+    let page = parseInt(req.query.page) || 1;
+    let limit = parseInt(req.query.limit) || 20;
+    page = Math.max(page, 1);
+
     const messages = await messageModel
       .find({
         $or: [
@@ -75,6 +116,15 @@ const sendMessage = async (req, res) => {
       });
     }
     
+    // Check if sender exists
+    const sender = await userModel.findById(senderId);
+    if (!sender) {
+      return res.status(404).json({
+        success: false,
+        message: "Sender not found"
+      });
+    }
+    
     // Check receiver existence
     const receiver = await userModel.findById(receiverId);
     if (!receiver) {
@@ -88,6 +138,22 @@ const sendMessage = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: "You are blocked by this user",
+      });
+    }
+
+    // Check if sender blocked receiver
+    if (sender.blockedUsers.includes(receiverId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You have blocked this user",
+      });
+    }
+
+    // Check if both are friends
+    if (!sender.friends.includes(receiverId) || !receiver.friends.includes(senderId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only send messages to friends",
       });
     }
 
@@ -216,6 +282,31 @@ const markMessagesAsRead = async (req, res) => {
       });
     }
 
+    // Check if both users exist
+    const user = await userModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    const friend = await userModel.findById(friendId);
+    if (!friend) {
+      return res.status(404).json({
+        success: false,
+        message: "Friend not found"
+      });
+    }
+
+    // Check if both are friends
+    if (!user.friends.includes(friendId) || !friend.friends.includes(userId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only mark messages as read from friends",
+      });
+    }
+
     // Mark messages as read
     await messageModel.updateMany(
       { sender: friendId, receiver: userId, isRead: false },
@@ -244,6 +335,7 @@ const markMessagesAsRead = async (req, res) => {
 const deleteMessage = async (req, res) => {
   try {
     const { messageId } = req.body || {};
+    const userId = req.user._id;
     
     if (!messageId) {
       return res.status(400).json({
@@ -268,6 +360,15 @@ const deleteMessage = async (req, res) => {
         message: "Message not found",
       });
     }
+
+    // Check if user is the sender of the message
+    if (deletedMessage.sender.toString() !== userId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete your own messages",
+      });
+    }
+
     console.log("Message deleted:", deletedMessage);
     io.to(deletedMessage.receiver.toString()).emit("messageDeleted", {
       messageId,
@@ -344,6 +445,31 @@ const clearChat = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Invalid friend ID format"
+      });
+    }
+
+    // Check if both users exist
+    const user = await userModel.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    const friend = await userModel.findById(friendId);
+    if (!friend) {
+      return res.status(404).json({
+        success: false,
+        message: "Friend not found"
+      });
+    }
+
+    // Check if both are friends
+    if (!user.friends.includes(friendId) || !friend.friends.includes(userId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only clear chats with friends",
       });
     }
     

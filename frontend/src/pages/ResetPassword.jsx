@@ -41,13 +41,9 @@ const ResetPassword = () => {
         { headers: { token } }
       );
 
-      if (response.data.success) {
-        toast.success("Password reset successfully");
         localStorage.removeItem("email");
         navigate("/login");
-      } else {
-        toast.error(response.data.message || "Password reset failed");
-      }
+   
     } catch (error) {
       console.error("Password reset error:", error);
     } finally {

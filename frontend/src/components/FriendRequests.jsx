@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { FriendRequestResponse, getAllRequests } from "../api/friendApi.js";
 import API from "../api/index.js";
+import { UserContext } from "../contexts/UserContext.jsx";
 
 const FriendRequests = () => {
+  const { setUserData, setFriendData } = useContext(UserContext);
   const [requestsData, setRequestsData] = useState({
     pendingRequests: [],
     sentRequests: []
@@ -21,7 +23,7 @@ const FriendRequests = () => {
       });
     } catch (error) {
       console.error("Error fetching requests:", error);
-      toast.error("Failed to load requests");
+    
     } finally {
       setIsLoadingRequests(false);
     }
@@ -36,24 +38,36 @@ const FriendRequests = () => {
       const response = await FriendRequestResponse(friendId, action);
       if (response.success) {
         if (action === 'accept') {
+          // Update context with complete user data
+          if (response.user) {
+            setUserData(response.user);
+            setFriendData(response.user.friends || []);
+          }
+          
           setRequestsData((prev) => ({
             ...prev,
             pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
           }));
-          toast.success("Friend added successfully!");
+          toast.success("Friend request accepted!");
+          
         } else if (action === 'reject') {
+          // Update context with complete user data
+          if (response.user) {
+            setUserData(response.user);
+          }
+          
           setRequestsData((prev) => ({
             ...prev,
             pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
           }));
-          toast.info("Request rejected");
+          toast.info("Friend request rejected");
         }
       } else {
-        toast.error(response.message || `Failed to ${action} friend request`);
+        toast.error(response.message || "Failed to process request");
       }
     } catch (error) {
       console.error("Error handling friend request:", error);
-      toast.error("Failed to handle friend request");
+      toast.error("Error processing friend request");
     }
   };
 

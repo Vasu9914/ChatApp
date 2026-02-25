@@ -13,6 +13,7 @@ import connectCloudinary from "./config/cloudinary.js";
 import otpRouter from "./routes/otpRoute.js";
 import getRoomId from "./services/getRoomId.js";
 import connectRedis from "./config/redisClient.js";
+import { setIO } from "./config/socket.js";
 connectDB();
 connectCloudinary();
 const app = express();
@@ -24,6 +25,9 @@ const io = new Server(server, {
     credentials: true,
   },
 });
+
+// Set IO instance for use in controllers
+setIO(io);
 
 app.use(cors({
   origin: "*",

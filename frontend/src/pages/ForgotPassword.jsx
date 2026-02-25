@@ -44,9 +44,7 @@ const ForgotPassword = () => {
         setTimeout(() => {
           navigate("/verify-otp");
         }, 2000);
-      } else {
-        toast.error(responce.data.message || "Failed to send OTP");
-      }
+      } 
     } catch (error) {
       console.error("Error sending OTP:", error);
       setIsValidEmail(false);

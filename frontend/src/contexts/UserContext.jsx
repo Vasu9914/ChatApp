@@ -58,7 +58,7 @@ const UserContextProvider = ({ children }) => {
         );
         
       } else {
-        toast.error(response.message || "Failed to fetch last message");
+    
         return null;
       }
     } catch (error) {
@@ -203,9 +203,78 @@ const UserContextProvider = ({ children }) => {
       }));      
     });
 
+    // Handle user unblocked (someone unblocked you)
+    socket.on("userUnblocked", (data) => {
+      console.log("You were unblocked by:", data.user.name);
+      const { user } = data;
+      
+      // Add the user who unblocked you to your friends list in real-time
+      setFriendData((prevFriends) => {
+        const exists = prevFriends.some(f => f._id === user._id);
+        if (!exists) {
+          return [...prevFriends, user];
+        }
+        return prevFriends;
+      });
+      
+      // Update user data
+      setUserData((prev) => ({
+        ...prev,
+        friends: [...(prev.friends || []), user]
+      }));
+      
+      toast.info(`${user.name} unblocked you! They've been added to your friends.`);
+    });
+
+    // Handle user blocked (someone blocked you)
+    socket.on("userBlocked", (data) => {
+      console.log("You were blocked by:", data.user.name);
+      const { userId } = data;
+      
+      // Remove the user who blocked you from your friends list in real-time
+      setFriendData((prevFriends) => 
+        prevFriends.filter(f => f._id !== userId)
+      );
+      
+      // Update user data
+      setUserData((prev) => ({
+        ...prev,
+        friends: (prev.friends || []).filter(f => f._id !== userId)
+      }));
+      
+      toast.warning(`${data.user.name} blocked you. They were removed from your friends.`);
+    });
+
+    // Handle friend request accepted (when someone accepts your request)
+    socket.on("friendRequestAccepted", (data) => {
+      console.log("Friend request accepted by:", data.friend.name);
+      const { friend } = data;
+      
+      // Add the user to your friends list in real-time
+      setFriendData((prevFriends) => {
+        const exists = prevFriends.some(f => f._id === friend._id);
+        if (!exists) {
+          return [...prevFriends, friend];
+        }
+        return prevFriends;
+      });
+      
+      // Update user data - remove from sentRequests and add to friends
+      setUserData((prev) => ({
+        ...prev,
+        friends: [...(prev.friends || []), friend],
+        sentRequests: (prev.sentRequests || []).filter(req => req._id !== friend._id)
+      }));
+      
+      toast.success(`${friend.name} accepted your friend request!`);
+    });
+
     return () => {
       socket.off("friendDeleted");
       socket.off("friendAdded");
+      socket.off("userUnblocked");
+      socket.off("userBlocked");
+      socket.off("friendRequestAccepted");
       socket.emit("leaveUserRoom", userData?._id);
       socket.off("passwordReset");
       socket.off("updatelastmessage");

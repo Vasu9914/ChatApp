@@ -4,26 +4,24 @@ import { UserContext } from "../contexts/UserContext.jsx";
 import API from "../api/index.js";
 
 const BlockedUsers = () => {
-  const { userData, setUserData, friendData } = useContext(UserContext);
-  
-  const blockedFriends = friendData.filter((friend) =>
-    userData?.blockedUsers?.includes(friend._id)
-  );
+  const { userData, setUserData, friendData, setFriendData } = useContext(UserContext);
+    console.log("User Data in BlockedUsers:", userData);
+    console.log("Blocked Users Data:", userData?.blockedUsers);
+  const blockedFriends = userData?.blockedUsers || [];
 
   const handleUnblockUser = async (friendId) => {
     try {
       const response = await API.friend.unblockFriend(friendId);
       console.log("Unblock user response:", response);
       
-      setUserData((prev) => ({
-        ...prev,
-        blockedUsers: prev.blockedUsers.filter((id) => id !== friendId),
-      }));
-      
-      toast.success("User unblocked successfully!");
+      if (response.success && response.user) {
+        // Update userData with the complete user object from backend
+        setUserData(response.user);
+        // Update friendData with the new friends list
+        setFriendData(response.user.friends || []);
+      }
     } catch (error) {
       console.error("Error unblocking user:", error);
-      toast.error("Failed to unblock user");
     }
   };
 

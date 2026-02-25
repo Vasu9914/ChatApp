@@ -26,12 +26,9 @@ export default function MessageInput({ friendId, userId, setMessages }) {
       if (response.success) {
         setContent("");
         inputRef.current?.focus();
-      } else {
-        toast.error("Failed to send message");
       }
     } catch (error) {
       console.error("Error sending message:", error);
-      toast.error("Error sending message");
     } finally {
       setSending(false);
     }

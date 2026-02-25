@@ -30,11 +30,6 @@ const VerifyOTP = () => {
       const response = await axios.post(`${backendUrl}/api/otp/send-otp`, {
         email,
       });
-      if (response.data.success) {
-        toast.success("OTP resent successfully!");
-      } else {
-        toast.error(response.data.message || "Failed to resend OTP");
-      }
     } catch (error) {
       console.error("Failed to resend OTP:", error);
     } finally {
@@ -52,14 +47,8 @@ const VerifyOTP = () => {
           email: localStorage.getItem("email"),
         },
         { headers: { token } }
-      );
-
-      if (response.data.success) {
-        toast.success("OTP verified successfully");
-        navigate("/reset-password");
-      } else {
-        toast.error(response.data.message || "OTP verification failed");
-      }
+      );      
+      navigate("/reset-password");
     } catch (error) {
       console.error("OTP verification error:", error);
     } finally {
