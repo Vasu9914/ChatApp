@@ -1,8 +1,10 @@
+import dotenv from "dotenv";
+dotenv.config();  // Must be FIRST!
+
 import express from "express";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import cors from "cors";
-import dotenv from "dotenv";
 import connectDB from "./config/connectDb.js";
 import userRouter from "./routes/userRoute.js";
 import messageRouter from "./routes/messageRoute.js";
@@ -11,7 +13,6 @@ import connectCloudinary from "./config/cloudinary.js";
 import otpRouter from "./routes/otpRoute.js";
 import getRoomId from "./services/getRoomId.js";
 import connectRedis from "./config/redisClient.js";
-dotenv.config();
 connectDB();
 connectCloudinary();
 const app = express();

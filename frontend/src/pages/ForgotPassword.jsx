@@ -49,7 +49,6 @@ const ForgotPassword = () => {
       }
     } catch (error) {
       console.error("Error sending OTP:", error);
-      toast.error("An error occurred while sending OTP. Please try again.");
       setIsValidEmail(false);
     } finally {
       setIsLoading(false);

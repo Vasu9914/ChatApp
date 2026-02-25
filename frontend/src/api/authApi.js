@@ -1,5 +1,4 @@
 import axiosInstance from "./axiosInstance";
-
 export const login = async (credentials) => {
   const response = await axiosInstance.post("/api/user/login", credentials);
   return response.data;
@@ -28,10 +27,11 @@ export const updateProfile = async (formData) => {
 
 // OTP/Password Reset functions
 export const forgotPassword = async (email) => {
+  console.log("API call to forgotPassword with email:", email);
   const response = await axiosInstance.post("/api/otp/forgot-password", {
     email,
   });
-  return response;
+  return response.data;
 };
 
 export const verifyOTP = async (email, otp) => {
@@ -39,13 +39,24 @@ export const verifyOTP = async (email, otp) => {
     email,
     otp,
   });
-  return response;
+  return response.data;
 };
 
 export const resetPassword = async (email, newPassword) => {
+  
   const response = await axiosInstance.post("/api/otp/reset-password", {
     email,
     newPassword,
   });
   return response;
+};
+
+export  const authAPI = {
+  login,
+  register,
+  getUserData,
+  updateProfile,
+  forgotPassword,
+  verifyOTP,
+  resetPassword,
 };

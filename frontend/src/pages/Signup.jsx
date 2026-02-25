@@ -56,7 +56,6 @@ const Signup = () => {
       }
     } catch (error) {
       console.error(error);
-      toast.error("An error occurred during signup");
     } finally {
       setLoading(false);
     }

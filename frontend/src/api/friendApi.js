@@ -1,5 +1,8 @@
 import axiosInstance from "./axiosInstance";
 
+
+
+
 export const getFriends = async () => {
   const res = await axiosInstance.get("/api/user/getFriends");
   return res.data.friends || [];
@@ -43,3 +46,15 @@ export const getAllRequests = async () => {
   const res = await axiosInstance.get("/api/user/allRequests");
   return res.data || [];
 }
+
+
+export const friendAPI = {
+  getFriends,
+  addFriend,
+  deleteFriend,
+  blockFriend,
+  unblockFriend,
+  getOnlineStatus,
+  FriendRequestResponse,
+  getAllRequests,
+};

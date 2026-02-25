@@ -151,3 +151,21 @@ export const scrollToBottom = (element, smooth = true) => {
     behavior: smooth ? "smooth" : "auto",
   });
 };
+
+
+export const scrollToTop = (element, smooth = true) => {
+  if (!element) return;
+
+  element.scrollTo({
+    top: 0,
+    behavior: smooth ? "smooth" : "auto",
+  });
+};
+
+
+export const validateEmail = (email) => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
+
+

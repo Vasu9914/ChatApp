@@ -6,13 +6,13 @@ async function sendOtpEmail(toEmail, otp) {
   let transporter = nodemailer.createTransport({
     service: "gmail",
     auth: {
-      user: "vasubhalani2005@gmail.com", 
-      pass: "xkpd bynw wvzu atxr",
+      user: process.env.EMAIL_USERNAME,
+      pass: process.env.EMAIL_PASSWORD,
     },
   });
 
   let mailOptions = {
-    from: '"ChatApp" <vasubhalani2005@gmail.com>', 
+    from: `"ChatApp" <${process.env.EMAIL_USERNAME}>`, 
     to: toEmail,
     subject: "Your OTP Code",
     text: `Your OTP code is ${otp}. It will expire in 10 minutes.`,

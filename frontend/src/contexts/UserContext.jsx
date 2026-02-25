@@ -87,8 +87,8 @@ const UserContextProvider = ({ children }) => {
   // Get user data on token change
   useEffect(() => {
     if (token) {
-      getUserData(); // This will also call getFriendLastMessage
-    }
+      getUserData(); 
+    } 
   }, [token]);
 
   // Join socket room when user loaded
@@ -105,7 +105,6 @@ const UserContextProvider = ({ children }) => {
       setFriendData((prevFriends) =>
         prevFriends.filter((friend) => friend._id !== friendId)
       );
-      toast.success("Friend removed successfully");
     });
 
     socket.on("friendAdded", (data) => {
@@ -158,40 +157,9 @@ const UserContextProvider = ({ children }) => {
       });
     });
 
-    // Handle friend request acceptance notifications
-    socket.on("friendRequestAccepted", (data) => {
-      
-      const { friend } = data;
-      
-      // Add the new friend to the friends list
-      setFriendData((prevFriends) => {
-        const existingFriend = prevFriends.find((f) => f._id === friend._id);
-        if (!existingFriend) {
-          return [...prevFriends, {
-            ...friend,
-            lastMessage: null,
-            unreadCount: 0
-          }];
-        }
-        return prevFriends;
-      });
+   
 
-      // Update user data to remove from sent requests and add to friends
-      setUserData((prev) => ({
-        ...prev,
-        friends: [...prev.friends, friend._id],
-        sentRequests: prev.sentRequests.filter(request => request._id !== friend._id)
-      }));
 
-      toast.success("Your friend request was accepted!");
-    });
-
-    // Handle new friend addition notifications
-    socket.on("newFriendAdded", (data) => {
-      console.log("New friend added:", data);
-      // This event is for the user who accepted the request
-      // The friend should already be added via the API response
-    });
 
     // Handle friend request rejection notifications
     socket.on("friendRequestRejected", (data) => {
@@ -229,17 +197,7 @@ const UserContextProvider = ({ children }) => {
       setUserData((prev) => ({
         ...prev,
         sentRequests: [...(prev.sentRequests || []), friend]
-      }));
-
-      toast.success(`Friend request sent to ${friend.name}`);
-    });
-    socket.on("forceLogout", (data) => {
-      console.log("forceLogout event received:", data);
-      const { message } = data;
-      setUserData(null);
-      setToken(null);
-      navigate("/login");
-      toast.info(message || "You have been logged out");
+      }));      
     });
 
     return () => {
@@ -249,7 +207,6 @@ const UserContextProvider = ({ children }) => {
       socket.off("passwordReset");
       socket.off("updatelastmessage");
       socket.off("friendRequestAccepted");
-      socket.off("newFriendAdded");
       socket.off("friendRequestRejected");
       socket.off("friendRequestReceived");
       socket.off("friendRequestSent");

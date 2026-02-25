@@ -1,12 +1,13 @@
 import React, { useState } from "react";
-import { toast } from "react-toastify";
+import { useAddFriend } from "../hooks/useAddFriend.js";
 import { useNavigate } from "react-router-dom";
-import { addFriend } from "../api/friendApi.js";
+import API from "../api/index.js";
 
 const AddFriend = () => {
   const [email, setEmail] = useState("");
   const [isValidEmail, setIsValidEmail] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const addFriendMutation = useAddFriend();
   const navigate = useNavigate();
 
   // Email validation function
@@ -24,52 +25,20 @@ const AddFriend = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    if (!email.trim()) {
-      toast.error("Please enter an email address");
-      return;
-    }
-
-    if (!validateEmail(email)) {
+    if(!validateEmail(email)) {
       setIsValidEmail(false);
-      toast.error("Please enter a valid email address");
       return;
     }
-
-    setIsLoading(true);
-    addFriend(email.trim())
-      .then((data) => {
-        toast.success(`${data.friend.name} added as friend successfully!`);
-        setEmail("");
-        setTimeout(() => navigate("/"), 2000);
-      })
-      .catch((error) => {
-        console.error("Add friend error:", error);
-        let errorMessage = "Failed to add friend. Please try again.";
-
-        if (error.response?.data?.message) {
-          const backendMessage = error.response.data.message;
-          switch (backendMessage) {
-            case "Friend not found":
-              errorMessage =
-                "No user found with this email address. Please check and try again.";
-              break;
-            case "Friend already added":
-              errorMessage = "This user is already in your friend list!";
-              break;
-            case "You cannot add yourself as a friend":
-              errorMessage = "You cannot add yourself as a friend 😊";
-              break;
-            case "Email is required to add a friend":
-              errorMessage = "Please enter an email address.";
-              break;
-            default:
-              errorMessage = backendMessage;
-          }
-        }
-
-        toast.error(errorMessage);
-      })
-      .finally(() => setIsLoading(false));
+    setLoading(true);
+    try{
+      const response = API.friendAPI.addFriend({ email });
+      console.log("Add friend response:", response);
+      navigate("/");
+    }catch(error) {
+      console.error("Error adding friend:", error);
+    }finally {
+     setLoading(false);
+    }
   };
 
   const handleKeyPress = (e) => {

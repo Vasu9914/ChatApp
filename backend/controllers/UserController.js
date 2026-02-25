@@ -2,9 +2,40 @@ import userModel from "../models/userModel.js";
 import jwt from "jsonwebtoken";
 import { v2 as cloudinary } from "cloudinary";
 import { redisClient } from "../config/redisClient.js";
+import mongoose from "mongoose";
+import { validateEmail, validateName } from "../utils/validation.js";
 // sign up
-const SignUp = async (req, res) => {
-  const { name, email, password, status } = req.body;
+const   SignUp = async (req, res) => {
+  const { name, email, password, status } = req.body || {};
+  
+  if (!name || !email || !password) {
+    return res.status(400).json({
+      success: false,
+      message: "Name, email, and password are required"
+    });
+  }
+
+  if (!validateEmail(email)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid email format. Please enter a valid email address"
+    });
+  }
+
+  if (!validateName(name)) {
+    return res.status(400).json({
+      success: false,
+      message: "Name must be at least 2 characters and contain only letters and spaces"
+    });
+  }
+
+  if (password.length < 6) {
+    return res.status(400).json({
+      success: false,
+      message: "Password must be at least 6 characters long"
+    });
+  }
+  
   console.log("SignUp request received:", req.body);
   try {
     const existingUser = await userModel.findOne({ email });
@@ -51,7 +82,22 @@ const SignUp = async (req, res) => {
 
 // login
 const Login = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
+  
+  if (!email || !password) {
+    return res.status(400).json({
+      success: false,
+      message: "Email and password are required"
+    });
+  }
+
+  if (!validateEmail(email)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid email format. Please enter a valid email address"
+    });
+  }
+  
   console.log("Login request received:", req.body);
   try {
     const user = await userModel
@@ -141,7 +187,7 @@ const getFriends = async (req, res) => {
 const AddFriend = async (req, res) => {
   const io = req.app.get("io");
   try {
-    const { email } = req.body;
+    const { email } = req.body || {};
     const userId = req.user._id;
 
     if (!email) {
@@ -173,22 +219,22 @@ const AddFriend = async (req, res) => {
         message: "You cannot add yourself as a friend",
       });
     }
-
-    if (user.friends.includes(friend._id)) {
+    
+    if (user.friends && user.friends.includes(friend._id)) {
       return res.status(400).json({
         success: false,
         message: "Friend already added",
       });
     }
     // Check if request already exists
-    if (user.sentRequests.includes(friend._id)) {
+    if (user.sentRequests && user.sentRequests.includes(friend._id)) {
       return res.status(400).json({
         success: false,
         message: "Friend request already sent",
       });
     }
 
-    if (friend.pendingRequests.includes(user._id)) {
+    if (friend.pendingRequests && friend.pendingRequests.includes(user._id)) {
       return res.status(400).json({
         success: false,
         message: "Friend request already pending",
@@ -198,41 +244,8 @@ const AddFriend = async (req, res) => {
     // Add friend request logic
     user.sentRequests.push(friend._id);        // Sender gets sent request
     friend.pendingRequests.push(user._id);     // Receiver gets pending request
-
-
-
-     await user.save();
-   await friend.save();
-
-    
-
-  //   // Emit real-time events to both users
-  //   console.log("Emitting friendAdded event to user:", userId);
-  //   io.to(userId.toString()).emit("friendAdded", {
-  //     friend: {
-  //       _id: friend._id,
-  //       name: friend.name,
-  //       email: friend.email,
-  //       avatar: friend.avatar,
-  //       status: friend.status,
-  //       isOnline: friend.isOnline,
-  //       lastSeen: friend.lastSeen,
-  //     },
-  //   });
-
-  //   console.log("Emitting friendAdded event to friend:", friend._id);
-  //   io.to(friend._id.toString()).emit("friendAdded", {
-  //     friend: {
-  //       _id: user._id,
-  //       name: user.name,
-  //       email: user.email,
-  //       avatar: user.avatar,
-  //       status: user.status,
-  //       isOnline: user.isOnline,
-  //       lastSeen: user.lastSeen,
-  //     },
-  //   }
-  // );
+    await user.save();
+    await friend.save();
 
       io.to(friend._id.toString()).emit("friendRequestReceived", {
         friend: {
@@ -320,7 +333,7 @@ const user = await userModel
 const changeOnlineStatus = async (req, res) => {
   const io = req.app.get("io");
   const userId = req.user._id; // Get user ID from authenticated request
-  const { isOnline } = req.body;
+  const { isOnline } = req.body || {};
 
   try {
     const user = await userModel.findById(userId);
@@ -366,7 +379,22 @@ const changeOnlineStatus = async (req, res) => {
 const getOnlineStatus = async (req, res) => {
   try {
     console.log("getOnlineStatus request received:", req.body);
-    const { friendId } = req.body;
+    const friendId = req.body?.friendId;
+    
+    if (!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend ID is required"
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid friend ID format"
+      });
+    }
+    
     console.log("Fetching online status for friendId:", friendId);
     const isOnlines = await redisClient.get(`user:${friendId}:online`);
 
@@ -403,8 +431,22 @@ const deleteFriend = async (req, res) => {
   try {
     console.log("Delete friend request received for user:", userId);
     console.log("req.body:", req.body);
-    const { friendId } = req.body;
+    const { friendId } = req.body || {};
 
+    if(!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend ID is required to delete a friend",
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid friend ID format"
+      });
+    }
+    
     const user = await userModel.findById(userId);
     const friend = await userModel.findById(friendId);
 
@@ -421,16 +463,16 @@ const deleteFriend = async (req, res) => {
         .json({ success: false, message: "User not found" });
     }
 
-    if (!user.friends.includes(friendId)) {
+    if (!user.friends || !user.friends.includes(friendId)) {
       return res.status(400).json({
         success: false,
         message: "Friend not found in your friend list",
       });
     }
 
-    friend.friends = friend.friends.filter((id) => id.toString() !== userId.toString());
+    friend.friends = (friend.friends || []).filter((id) => id.toString() !== userId.toString());
 
-    user.friends = user.friends.filter((id) => id.toString() !== friendId);
+    user.friends = (user.friends || []).filter((id) => id.toString() !== friendId);
     await user.save();
     await friend.save();
     console.log("Friend removed from user's friend list:", friendId);
@@ -456,13 +498,13 @@ const deleteFriend = async (req, res) => {
 
 const UpdateProfile = async (req, res) => {
   try {
-    const userId = req.user._id; // Get user ID from authenticated request
-    const { name, email, status } = req.body;
+    const userId = req.user._id; 
+    const { name, email, status } = req.body || {};
 
-    if (!name || !email) {
+    if (!name && !status ) {
       return res.status(400).json({
         success: false,
-        message: "Name and email are required",
+        message: "At least one field (name or status) is required to update profile",
       });
     }
 
@@ -475,8 +517,8 @@ const UpdateProfile = async (req, res) => {
     }
 
     user.name = name;
-    user.email = email;
     user.status = status || user.status; // Update status if provided
+    console.log("req.file:", req.file); 
 
     // Handle avatar upload if file is provided
     if (req.file) {
@@ -512,7 +554,22 @@ const UpdateProfile = async (req, res) => {
 const blockUser = async (req, res) => {
   try {
     const userId = req.user._id;
-    const { friendId } = req.body;
+    const { friendId } = req.body || {};
+    
+    if (!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend ID is required"
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid friend ID format"
+      });
+    }
+    
     const user = await userModel.findById(userId);
     const friend = await userModel.findById(friendId);
     if (!user || !friend) {
@@ -521,8 +578,21 @@ const blockUser = async (req, res) => {
         message: "User or friend not found",
       });
     }
-    // Add friend to user's blocked list
+    
+    if((user.blockedUsers || []).includes(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "This user is already in your blocked list",
+      });
+    }
+
+    // Add friend to user's blocked list AND remove from friends
+    user.blockedUsers = user.blockedUsers || [];
     user.blockedUsers.push(friendId);
+    
+    // Remove from friends list if they're a friend
+    user.friends = (user.friends || []).filter(id => id.toString() !== friendId.toString());
+    
     await user.save();
     return res.status(200).json({
       success: true,
@@ -546,7 +616,22 @@ const blockUser = async (req, res) => {
 const unblockUser = async (req, res) => {
   try {
     const userId = req.user._id;
-    const { friendId } = req.body;
+    const { friendId } = req.body || {};
+    
+    if (!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend ID is required"
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid friend ID format"
+      });
+    }
+    
     const user = await userModel.findById(userId);
     const friend = await userModel.findById(friendId);
     if (!user || !friend) {
@@ -555,7 +640,15 @@ const unblockUser = async (req, res) => {
         message: "User or friend not found",
       });
     }
+    if(!(user.blockedUsers || []).includes(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "This user is not in your blocked list",
+      });
+    } 
+
     // Remove friend from user's blocked list
+    user.blockedUsers = user.blockedUsers || [];
     user.blockedUsers.pull(friendId);
     await user.save();
     return res.status(200).json({
@@ -609,9 +702,23 @@ const getBlockedUsers = async (req, res) => {
 const acceptRequest = async (req, res) => {
 
   try {
-    const { friendId } = req.body;
+    const { friendId } = req.body || {};
+    console.log("Accept friend request received for user:", req.user._id);
     const userId = req.user._id;
     
+    if (!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Request ID is required to accept a friend request",
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid friend ID format"
+      });
+    }
 
     console.log("Accepting friend request from:", friendId, "to user:", userId);
 
@@ -641,7 +748,7 @@ const acceptRequest = async (req, res) => {
     console.log("Checking if they are already friends");
     console.log("User's friends:", user.friends);
     
-    if (user.friends.includes(friendId)) {
+    if ((user.friends || []).includes(friendId)) {
       return res.status(400).json({
         success: false,
         message: "This user is already in your friend list",
@@ -649,15 +756,27 @@ const acceptRequest = async (req, res) => {
     }
     console.log("Adding each other as friends");
     // Add each other as friends
+    user.friends = user.friends || [];
+    requester.friends = requester.friends || [];
     user.friends.push(friendId);
     requester.friends.push(userId);
     
     // Remove from pending and sent requests
-    user.pendingRequests = user.pendingRequests.filter(id => id.toString() !== friendId);
-    requester.sentRequests = requester.sentRequests.filter(id => id.toString() !== userId.toString());
+    user.pendingRequests = (user.pendingRequests || []).filter(id => id.toString() !== friendId);
+    requester.sentRequests = (requester.sentRequests || []).filter(id => id.toString() !== userId.toString());
     
-    await user.save();
-    await requester.save();
+    // Use MongoDB transaction to ensure atomicity - both saves succeed or both rollback
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      await user.save({ session });
+      await requester.save({ session });
+      await session.commitTransaction();
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    }
+    session.endSession();
     
     // Emit socket events to notify both users
     const io = req.app.get('io');
@@ -715,13 +834,20 @@ const acceptRequest = async (req, res) => {
 const rejectRequest = async (req, res) => {
 
   try {
-    const { friendId } = req.body;
+    const { friendId } = req.body || {};
     const userId = req.user._id;
 
     if (!friendId) {
       return res.status(400).json({
         success: false,
         message: "Friend ID is required to reject a friend request",
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid friend ID format"
       });
     }
 
@@ -740,7 +866,7 @@ const rejectRequest = async (req, res) => {
       });
     }
 
-    if (user.friends.includes(friendId)) {
+    if ((user.friends || []).includes(friendId)) {
       return res.status(400).json({
         success: false,
         message: "This user is already in your friend list",
@@ -748,11 +874,21 @@ const rejectRequest = async (req, res) => {
     }
     
     // Remove from pending and sent requests
-    user.pendingRequests = user.pendingRequests.filter(id => id.toString() !== friendId);
-    requester.sentRequests = requester.sentRequests.filter(id => id.toString() !== userId.toString());
+    user.pendingRequests = (user.pendingRequests || []).filter(id => id.toString() !== friendId);
+    requester.sentRequests = (requester.sentRequests || []).filter(id => id.toString() !== userId.toString());
     
-    await user.save();
-    await requester.save();
+    // Use MongoDB transaction to ensure atomicity - both saves succeed or both rollback
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      await user.save({ session });
+      await requester.save({ session });
+      await session.commitTransaction();
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    }
+    session.endSession();
     
     // Emit socket event to notify the requester that their request was rejected
     const io = req.app.get('io');
@@ -794,8 +930,7 @@ const getAllRequests = async (req, res) => {
     return res.status(200).json({
       success: true,
       pendingRequests: user.pendingRequests,
-      sentRequests: user.sentRequests,
-      message: "Friend requests fetched successfully",
+      sentRequests: user.sentRequests
     });
   } catch (error) {
     console.error("Error fetching friend requests:", error);

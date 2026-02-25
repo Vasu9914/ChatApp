@@ -16,10 +16,7 @@ createRoot(document.getElementById("root")).render(
         <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
           <GlobalContextProvider>
             <UserContextProvider>
-
-                {/* Wrap the App component with UserContextProvider */}
-                <App />
-       
+                <App />       
             </UserContextProvider>
           </GlobalContextProvider>
         </GoogleOAuthProvider>

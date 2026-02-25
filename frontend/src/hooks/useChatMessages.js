@@ -120,7 +120,6 @@ export default function useChatMessages(friendId, userId) {
       const success = await deleteMessage(messageId);
       if (success) {
         setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
-        toast.success("Deleted");
       } else {
         toast.error("Failed to delete");
       }

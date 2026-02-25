@@ -3,12 +3,27 @@ import { redisClient } from "../config/redisClient.js";
 import userModel from "../models/userModel.js";
 import getRoomId from "../services/getRoomId.js";
 import { v2 as cloudinary } from "cloudinary";
+import mongoose from "mongoose";
 const getMessages = async (req, res) => {
   const { friendId } = req.params;
   const userId = req.user._id;
   console.log(req.query);
-  // Parse integers and clamp values
+  
+  if (!friendId) {
+    return res.status(400).json({
+      success: false,
+      message: "Friend ID is required"
+    });
+  }
+  
+  if (!mongoose.Types.ObjectId.isValid(friendId)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid friend ID format"
+    });
+  }
 
+  // Parse integers and clamp values
   let page = parseInt(req.query.page) || 1;
   let limit = parseInt(req.query.limit) || 20;
   page = Math.max(page, 1);
@@ -41,12 +56,26 @@ const getMessages = async (req, res) => {
 
 const sendMessage = async (req, res) => {
   const io = req.app.get("io");
-  const { receiverId, content } = req.body;
+  const { receiverId, content } = req.body || {};
   const senderId = req.user._id;
 
   let imageUrl = null;
 
   try {
+    if (!receiverId) {
+      return res.status(400).json({
+        success: false,
+        message: "Receiver ID is required"
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(receiverId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid receiver ID format"
+      });
+    }
+    
     // Check receiver existence
     const receiver = await userModel.findById(receiverId);
     if (!receiver) {
@@ -147,8 +176,22 @@ const sendMessage = async (req, res) => {
 const markMessagesAsRead = async (req, res) => {
   try {
     const io = req.app.get("io");
-    const { friendId } = req.body;
+    const { friendId } = req.body || {};
     const userId = req.user._id;
+    
+    if (!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend ID is required"
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid friend ID format"
+      });
+    }
 
     // Mark messages as read
     await messageModel.updateMany(
@@ -177,7 +220,22 @@ const markMessagesAsRead = async (req, res) => {
 
 const deleteMessage = async (req, res) => {
   try {
-    const { messageId } = req.body;
+    const { messageId } = req.body || {};
+    
+    if (!messageId) {
+      return res.status(400).json({
+        success: false,
+        message: "Message ID is required"
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(messageId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message ID format"
+      });
+    }
+    
     console.log("Deleting message with ID:", messageId);
     const io = req.app.get("io");
     const deletedMessage = await messageModel.findByIdAndDelete(messageId);
@@ -195,8 +253,7 @@ const deleteMessage = async (req, res) => {
     });
 
     return res.status(200).json({
-      success: true,
-      message: "Message deleted successfully",
+      success: true
     });
   } catch (error) {
     console.error("Error deleting message:", error);
@@ -208,8 +265,22 @@ const deleteMessage = async (req, res) => {
 };
 
 const editMessage = async (req, res) => {
-  const { messageId, content } = req.body;
+  const { messageId, content } = req.body || {};
   try {
+    if (!messageId) {
+      return res.status(400).json({
+        success: false,
+        message: "Message ID is required"
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(messageId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message ID format"
+      });
+    }
+    
     const updatedMessage = await messageModel.findByIdAndUpdate(
       messageId,
       { content },
@@ -223,7 +294,6 @@ const editMessage = async (req, res) => {
     }
     res.status(200).json({
       success: true,
-      message: "Message updated successfully",
       updatedMessage,
     });
   } catch (error) {
@@ -236,10 +306,24 @@ const editMessage = async (req, res) => {
 };
 
 const clearChat = async (req, res) => {
-  const { friendId } = req.body;
+  const { friendId } = req.body || {};
   const userId = req.user._id;
 
   try {
+    if (!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend ID is required"
+      });
+    }
+    
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid friend ID format"
+      });
+    }
+    
     console.log("Clearing chat between user:", userId, "and friend:", friendId);
     const io = req.app.get("io");
     // Delete all messages between the user and the friend
@@ -328,7 +412,6 @@ const getLastMessage = async (req, res) => {
       success: true,
       unreadCounts,
       lastMessages: allLastMessages,
-      message: "All unread counts fetched successfully",
     });
   } catch (error) {
     console.error("Error fetching last message from Redis:", error);

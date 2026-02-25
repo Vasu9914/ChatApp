@@ -50,7 +50,6 @@ const ResetPassword = () => {
       }
     } catch (error) {
       console.error("Password reset error:", error);
-      toast.error("An error occurred during password reset");
     } finally {
       setIsLoading(false);
     }

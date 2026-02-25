@@ -60,7 +60,8 @@ const Dashboard = () => {
     try {
       const response = await clearChatAPI(selectedFriend._id);
       if (response.success) {
-        toast.success("Chat cleared successfully");
+        // The socket event will handle clearing the messages in the UI
+        // No need for queryClient since we're removing React Query
       } else {
         toast.error(response.message || "Failed to clear chat");
       }
@@ -115,7 +116,6 @@ const Dashboard = () => {
     try {
       const response = await FriendRequestResponse(friendId, action);
       if (response.success) {
-        toast.success(`Friend request ${action}ed successfully`);
         
         if (action === 'accept') {
 
@@ -232,19 +232,7 @@ const Dashboard = () => {
       }
     });
 
-    socket.on("friendRequestAccepted", (data) => {
-      console.log("Dashboard: Friend request accepted", data);
-      
-      // Update local requests data if currently on requests tab
-      if (activeTab === "requests") {
-        setRequestsData((prev) => ({
-          ...prev,
-          sentRequests: prev.sentRequests.filter(request => request._id !== data.friend._id)
-        }));
-      } else {
-        setNeedsRequestsRefresh(true);
-      }
-    });
+    
 
     socket.on("friendRequestRejected", (data) => {
       console.log("Dashboard: Friend request rejected", data);

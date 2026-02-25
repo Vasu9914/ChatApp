@@ -1,11 +1,20 @@
+import dotenv from "dotenv";
+dotenv.config();
+
 import { createClient } from "redis";
 
+console.log("Redis Config Debug:");
+console.log("Username:", process.env.REDIS_USERNAME);
+console.log("Password:", process.env.REDIS_PASSWORD);
+console.log("Host:", process.env.REDIS_HOST);
+console.log("Port:", process.env.REDIS_PORT);
+
 const redisClient = createClient({
-  username: "default",
-  password: "EfOO0c34fFw3PyBii0g4WJCR8ALxy2w1",
+  username: process.env.REDIS_USERNAME,
+  password: process.env.REDIS_PASSWORD,
   socket: {
-    host: "redis-12872.c263.us-east-1-2.ec2.redns.redis-cloud.com",
-    port: 12872,
+    host: process.env.REDIS_HOST,
+    port: parseInt(process.env.REDIS_PORT),
   },
 });
 

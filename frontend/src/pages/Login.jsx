@@ -2,10 +2,8 @@ import React from "react";
 import { useContext, useEffect, useState } from "react";
 import { AiFillEye, AiFillEyeInvisible } from "react-icons/ai";
 import { Link } from "react-router-dom";
-import { toast } from "react-toastify";
-
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
-import { login } from "../api/authApi";
+import API from "../api/index.js";
 
 const Login = () => {
   const { navigate, setToken, token } = useContext(GlobalContext);
@@ -16,12 +14,6 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  useEffect(() => {
-    if (token) {
-      navigate("/");
-    }
-  }, [token, navigate]);
-
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -31,18 +23,11 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await login(formData);
-      console.log("response:", response);
-      if (response.success) {
-        localStorage.setItem("token", response.token);
-        setToken(response.token);
-        toast.success("Login successful");
-      } else {
-        toast.error(response.message || "Login failed");
-      }
+      const response = await API.authAPI.login(formData);
+      setToken(response.token);
+      navigate("/");
     } catch (error) {
       console.error(error);
-      toast.error("An error occurred during login");
     } finally {
       setLoading(false);
     }

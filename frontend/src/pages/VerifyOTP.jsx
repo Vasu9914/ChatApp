@@ -37,7 +37,6 @@ const VerifyOTP = () => {
       }
     } catch (error) {
       console.error("Failed to resend OTP:", error);
-      toast.error("An error occurred while resending OTP. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -63,7 +62,6 @@ const VerifyOTP = () => {
       }
     } catch (error) {
       console.error("OTP verification error:", error);
-      toast.error("An error occurred during OTP verification");
     } finally {
       setIsLoading(false);
     }
