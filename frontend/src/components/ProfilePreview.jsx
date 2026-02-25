@@ -38,9 +38,7 @@ const ProfilePreview = ({ userData }) => {
             <h4 className="text-lg font-semibold text-gray-800 truncate">
               {userData.name || "Unknown User"}
             </h4>
-            {userData?.isOnline && (
-              <span className="w-3 h-3 bg-green-500 rounded-full flex-shrink-0"></span>
-            )}
+            
           </div>
 
           <p className="text-sm text-gray-600 truncate mb-1">

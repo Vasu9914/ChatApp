@@ -1,31 +1,13 @@
 import { useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import {
-  FiMoreVertical,
-  FiUser,
-  FiLogOut,
-  FiPlus,
-  FiSearch,
-  FiRefreshCw,
-  FiCheck,
-  FiX,
-  FiTrash2,
-  FiSlash
-} from "react-icons/fi";
-import {
-  blockFriend,
-  getOnlineStatus,
-  unblockFriend,
-  FriendRequestResponse,
-  getAllRequests
-} from "../api/friendApi.js";
-import { clearChat as clearChatAPI } from "../api/messagesApi.js";
+import API from "../api/index.js";
 import AddFriendModal from "../components/AddFriendModal.jsx";
+import BlockedUsers from "../components/BlockedUsers.jsx";
 import Chat from "../components/Chat.jsx";
+import FriendRequests from "../components/FriendRequests.jsx";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
 import { UserContext } from "../contexts/UserContext.jsx";
-import { deleteFriend } from "../api/friendApi.js";
-import { markAsRead } from "../api/messagesApi.js";
+import useSocketStatus from "../hooks/useSocketStatus.js";
 import socket from "../services/socket.js";
 const Dashboard = () => {
   const { friendData, userData, isLoadingFriends, setUserData, resetUnreadCount,setFriendData } =
@@ -35,39 +17,21 @@ const Dashboard = () => {
   const { navigate } = useContext(GlobalContext);
 
   const [selectedFriend, setSelectedFriend] = useState(null);
-  const [message, setMessage] = useState("");
   const [showAddFriendModal, setShowAddFriendModal] = useState(false);
   const [isFriendMenuOpen, setIsFriendMenuOpen] = useState(false);
-  const [activeChatId, setActiveChatId] = useState(null);
-  const [messageidDropdown, setMessageidDropdown] = useState(null);
-  const [selectedOption, setSelectedOption] = useState(null);
-  const [messageid, setMessageid] = useState(null);
   const [isAddOptionOpen, setIsAddOptionOpen] = useState(false);
   const [OnlineStatus, setOnlineStatus] = useState(false);
   const [lastSeen, setLastSeen] = useState(null);
   const [allFriendData, setAllFriendData] = useState(friendData);
   const [searchTerm, setSearchTerm] = useState("");
-
   const [activeTab, setActiveTab] = useState("friends");
-  const [requestsData, setRequestsData] = useState({
-    pendingRequests: [],
-    sentRequests: []
-  });
-  const [isLoadingRequests, setIsLoadingRequests] = useState(false);
-  const [needsRequestsRefresh, setNeedsRequestsRefresh] = useState(false);
 
-  const clearChat = async () => {
+   const markAsRead = async (friendId) => {
     try {
-      const response = await clearChatAPI(selectedFriend._id);
-      if (response.success) {
-        // The socket event will handle clearing the messages in the UI
-        // No need for queryClient since we're removing React Query
-      } else {
-        toast.error(response.message || "Failed to clear chat");
-      }
+      const response = await API.message.markAsRead(friendId);
+      console.log("Mark as read response:", response);
     } catch (error) {
-      console.error("Error clearing chat:", error);
-      toast.error("Failed to clear chat");
+      console.error("Error marking messages as read:", error);
     }
   };
 
@@ -77,107 +41,29 @@ const Dashboard = () => {
 
   const handleDeleteFriend = async (friendId) => {
     try {
-      const res = await deleteFriend(friendId);
-      if (res?.success) {
-        toast.success(res.message || "Friend deleted");
-        setSelectedFriend(null);
-        navigate("/");
-      } else {
-        toast.error(res?.message || "Failed to delete friend");
-      }
+      const response = await API.friend.deleteFriend(friendId);
+      console.log("Delete friend response:", response);
+      setUserData((prev) => ({
+        ...prev,
+        friends: prev.friends.filter((id) => id !== friendId),
+      }));
+      setSelectedFriend(null);
+      toast.success("Friend deleted successfully!");
     } catch (error) {
-      console.error("Delete friend error:", error);
+      console.error("Error deleting friend:", error);
       toast.error("Failed to delete friend");
-    }
-  };
-
-  const fetchRequests = async () => {
-    try {
-      setIsLoadingRequests(true);
-      const response = await getAllRequests();
-      if (response.success) {
-        setRequestsData({
-          pendingRequests: response.pendingRequests || [],
-          sentRequests: response.sentRequests || []
-        });
-        setNeedsRequestsRefresh(false); // Reset refresh flag after successful fetch
-      } else {
-        toast.error("Failed to fetch requests");
-      }
-    } catch (error) {
-      console.error("Error fetching requests:", error);
-      toast.error("Failed to fetch requests");
-    } finally {
-      setIsLoadingRequests(false);
-    }
-  };
-
-  const FriendRequestResponseCall = async (friendId, action) => {
-    try {
-      const response = await FriendRequestResponse(friendId, action);
-      if (response.success) {
-        
-        if (action === 'accept') {
-
-          console.log("response:", response);
-
-          // Add the new friend to the friends list
-
-          // console.log("Adding new friend to friendData:", response.friend);
-          setFriendData((prevFriends) => [...prevFriends, {
-            ...response.friend, 
-            lastMessage: null, 
-            unreadCount: 0
-          }]);
-          
-          // Update user data to reflect the changes
-          setUserData((prev) => ({
-            ...prev,
-            friends: [...prev.friends, response.friend._id],
-            pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
-          }));
-
-          // Update local requests data
-          setRequestsData((prev) => ({
-            ...prev,
-            pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
-          }));
-        } else if (action === 'reject') {
-          // Update user data to remove from pending requests
-          setUserData((prev) => ({
-            ...prev,
-            pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
-          }));
-
-          // Update local requests data
-          setRequestsData((prev) => ({
-            ...prev,
-            pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
-          }));
-        }
-
-        // Optionally refresh requests data after action
-        // fetchRequests();
-      } else {
-        toast.error(response.message || `Failed to ${action} friend request`);
-      }
-    } catch (error) {
-      console.error("Error handling friend request:", error);
-      toast.error("Failed to handle friend request");
     }
   };
 
   useEffect(() => {
     if (selectedFriend) {
-      markAsRead(selectedFriend._id).catch((err) =>
-        console.error("markAsRead error", err)
-      );
-      setSelectedOption(null);
-      setMessageidDropdown(null);
-      setMessageid(null);
+      markAsRead(selectedFriend._id);
       setIsFriendMenuOpen(false);
+      fetchOnlineStatus(selectedFriend._id);
     }
-  }, [selectedFriend]);
+  }, [selectedFriend?._id]);
+
+  // Listen for real-time status changes
   useEffect(() => {
     socket.on("statusChanged", (statusUpdate) => {
       const { userId, isOnline, lastSeen } = statusUpdate;
@@ -198,154 +84,39 @@ const Dashboard = () => {
     };
   }, [selectedFriend]);
 
-  // Socket events for friend requests - REAL-TIME UPDATES
-  useEffect(() => {
-    socket.on("friendRequestReceived", (data) => {
-      console.log("Dashboard: Friend request received", data);
-      const { friend } = data;
-      
-      // Update local requests data if currently on requests tab
-      if (activeTab === "requests") {
-        setRequestsData((prev) => ({
-          ...prev,
-          pendingRequests: [...prev.pendingRequests, friend]
-        }));
-      } else {
-        // If not on requests tab, we'll refresh when they switch to it
-        console.log("Request received while not on requests tab - will refresh when tab is accessed");
-        setNeedsRequestsRefresh(true);
-      }
-    });
-
-    socket.on("friendRequestSent", (data) => {
-      console.log("Dashboard: Friend request sent", data);
-      const { friend } = data;
-      
-      // Update local requests data if currently on requests tab  
-      if (activeTab === "requests") {
-        setRequestsData((prev) => ({
-          ...prev,
-          sentRequests: [...prev.sentRequests, friend]
-        }));
-      } else {
-        setNeedsRequestsRefresh(true);
-      }
-    });
-
-    
-
-    socket.on("friendRequestRejected", (data) => {
-      console.log("Dashboard: Friend request rejected", data);
-      
-      // Update local requests data if currently on requests tab
-      if (activeTab === "requests") {
-        setRequestsData((prev) => ({
-          ...prev,
-          sentRequests: prev.sentRequests.filter(request => request._id !== data.friendId)
-        }));
-      } else {
-        setNeedsRequestsRefresh(true);
-      }
-    });
-
-    return () => {
-      socket.off("friendRequestReceived");
-      socket.off("friendRequestSent");
-      socket.off("friendRequestAccepted");
-      socket.off("friendRequestRejected");
-    };
-  }, [activeTab]);
-
-  useEffect(() => {
-    if (activeTab === "friends") {
-      setAllFriendData(friendData);
-    } else if (activeTab === "requests") {
-      // Fetch fresh requests data when switching to requests tab
-      // Or if we received events while on other tabs
-      if (needsRequestsRefresh || requestsData.pendingRequests.length === 0) {
-        fetchRequests();
-        setNeedsRequestsRefresh(false);
-      }
-    } else {
-      setAllFriendData(blockedFriends);
-    }
-  }, [activeTab, needsRequestsRefresh]);
-
-  const updateChanges = (data, method) => {
-    console.log("Update changes:", data, method);
-    if (method == "block") {
-      setUserData((prev) => ({
-        ...prev,
-        blockedUsers: [...prev.blockedUsers, data._id],
-      }));
-    } else if (method == "unblock") {
-      setUserData((prev) => ({
-        ...prev,
-        blockedUsers: prev.blockedUsers.filter((id) => id !== data._id),
-      }));
-    } else if (method == "deleted") {
-      setUserData((prev) => ({
-        ...prev,
-        friends: prev.friends.filter((id) => id !== data),
-      }));
-    }
-  };
-
   const handleBlockUser = async (friendId) => {
     try {
-      const response = await blockFriend(friendId);
+      const response = await API.friend.blockFriend(friendId);
       console.log("Block user response:", response);
-      if (response.success) {
-        toast.success("User blocked successfully");
-        // queryClient.invalidateQueries(["friends"]);
-        updateChanges(response.user, "block");
-      } else {
-        toast.error(response.message || "Failed to block user");
-      }
+      setUserData((prev) => ({
+        ...prev,
+        blockedUsers: [...prev.blockedUsers, friendId],
+      }));
+      setSelectedFriend(null);
+      toast.success("User blocked successfully!");
     } catch (error) {
       console.error("Error blocking user:", error);
       toast.error("Failed to block user");
     }
   };
 
-  const handleUnblockUser = async (friendId) => {
-    try {
-      const response = await unblockFriend(friendId);
-      if (response.success) {
-        toast.success("User unblocked successfully");
-        updateChanges(response.user, "unblock");
-      } else {
-        toast.error(response.message || "Failed to unblock user");
-      }
-    } catch (error) {
-      console.error("Error unblocking user:", error);
-      toast.error("Failed to unblock user");
-    }
-  };
-
   const fetchOnlineStatus = async (friendId) => {
     try {
-      const response = await getOnlineStatus(friendId);
-      if (response.success) {
-        setOnlineStatus(response.isOnline);
-        setLastSeen(response.lastSeen);
-      } else {
-        toast.error(response.message || "Failed to fetch online status");
-      }
+      const response = await API.friend.getOnlineStatus(friendId);
+      console.log("Fetched online status:", response);
+      setOnlineStatus(response.isOnline);
+      setLastSeen(response.lastSeen);
+      
+      // Update selectedFriend with online status
+      setSelectedFriend((prev) => ({
+        ...prev,
+        isOnline: response.isOnline,
+        lastSeen: response.lastSeen,
+      }));
     } catch (error) {
       console.error("Error fetching online status:", error);
-      toast.error("Failed to fetch online status");
     }
   };
-
-
- 
-
-  useEffect(() => {
-    if (selectedFriend) {
-      fetchOnlineStatus(selectedFriend._id);
-    }
-  }, [selectedFriend]);
 
   if (!userData) {
     return (
@@ -372,10 +143,6 @@ const Dashboard = () => {
       const name = (friend.name || "").toLowerCase();
       return name.includes(q);
     });
-
-  const blockedFriends = friendData.filter((friend) =>
-    userData.blockedUsers?.includes(friend._id)
-  );
 
 
 
@@ -574,164 +341,10 @@ const Dashboard = () => {
               ))
             )
           ) : activeTab === "blocked" ? (
-            blockedFriends.length === 0 ? (
-              <div className="p-6 text-center text-gray-500">
-                <div className="text-3xl mb-2">🛡️</div>
-                No blocked friends
-              </div>
-            ) : (
-              blockedFriends.map((friend,index) => (
-                <div
-                  key={index}
-                  className={`flex items-center px-4 py-3 cursor-pointer transition-all duration-200 border-l-4 ${
-                    selectedFriend?._id === friend._id
-                      ? "bg-red-100 border-l-red-500 shadow-sm scale-[1.02] animate-pulse-subtle"
-                      : "border-l-red-400 bg-red-50 hover:bg-red-100 hover:border-l-red-500 hover:scale-[1.01]"
-                  }`}
-                  onClick={() => {
-                    setSelectedFriend(friend);
-                    resetUnreadCount(friend._id); // Reset unread count when chat is opened
-                  }}
-                >
-                  <div className="relative">
-                    <img
-                      src={friend.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
-                      alt={friend.name}
-                      className={`w-12 h-12 rounded-full object-cover transition-all duration-200 ${
-                        selectedFriend?._id === friend._id
-                          ? "ring-2 ring-red-500 ring-offset-2"
-                          : "ring-2 ring-red-400 ring-offset-2"
-                      }`}
-                    />
-                  </div>
-                  <div className="ml-3 flex-1 min-w-0">
-                    <h3 className="text-sm font-semibold truncate text-red-700">
-                      {friend.name}
-                      <span className="ml-2 text-[10px] text-red-500">{friend.email}</span>
-                    </h3>
-                    <p className="text-xs truncate mt-1 text-red-500">Blocked</p>
-                  </div>
-                </div>
-              ))
-            )
+            <BlockedUsers />
           ) : activeTab === "requests" ? (
-            <div>
-              {/* Header with refresh button */}
-              <div className="px-4 py-2 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-gray-800">Friend Requests</h2>
-                <button
-                  onClick={fetchRequests}
-                  disabled={isLoadingRequests}
-                  className="inline-flex items-center gap-2 px-3 py-1 text-sm bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
-                >
-                  <FiRefreshCw className={isLoadingRequests ? "animate-spin" : ""} /> Refresh
-                </button>
-              </div>
-              
-              {/* Pending Requests Section */}
-              <div className="border-b border-gray-200 pb-2">
-                <h3 className="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-50">
-                  Pending Requests ({requestsData?.pendingRequests?.length || 0})
-                </h3>
-                {isLoadingRequests ? (
-                  <div className="flex items-center justify-center p-4">
-                    <div className="text-gray-500">Loading requests...</div>
-                  </div>
-                ) : !requestsData?.pendingRequests || requestsData.pendingRequests.length === 0 ? (
-                  <div className="p-6 text-center text-gray-500">
-                    <div className="text-3xl mb-2">📭</div>
-                    No pending requests
-                  </div>
-                ) : (
-                  requestsData.pendingRequests.map((request) => (
-                      <div
-                        key={request._id}
-                        className="flex items-center px-4 py-3 border-l-4 border-l-blue-400 bg-blue-50 hover:bg-blue-100"
-                      >
-                        <div className="relative">
-                          <img
-                            src={request.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
-                            alt={request.name}
-                            className="w-12 h-12 rounded-full object-cover"
-                          />
-                        </div>
-                        <div className="ml-3 flex-1 min-w-0">
-                          <h3 className="text-sm font-semibold truncate text-blue-700">
-                            {request.name}
-                          </h3>
-                          <p className="text-xs truncate mt-1 text-blue-600">
-                            {request.email}
-                          </p>
-                          <p className="text-xs text-blue-500 mt-1">
-                            Wants to be your friend
-                          </p>
-                        </div>
-                        <div className="flex gap-2 ml-2">
-                          <button
-                            onClick={() => FriendRequestResponseCall(request._id, 'accept')}
-                            className="w-8 h-8 bg-green-500 text-white rounded-full hover:bg-green-600 transition-colors flex items-center justify-center"
-                            title="Accept Request"
-                          >
-                            <FiCheck />
-                          </button>
-                          <button
-                            onClick={() => FriendRequestResponseCall(request._id, 'reject')}
-                            className="w-8 h-8 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors flex items-center justify-center"
-                            title="Reject Request"
-                          >
-                            <FiX />
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                {/* Sent Requests Section */}
-                <div>
-                  <h3 className="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-50">
-                    Sent Requests ({requestsData?.sentRequests?.length || 0})
-                  </h3>
-                  {!requestsData?.sentRequests || requestsData.sentRequests.length === 0 ? (
-                    <div className="p-6 text-center text-gray-500">
-                      <div className="text-3xl mb-2">📤</div>
-                      No sent requests
-                    </div>
-                  ) : (
-                    requestsData.sentRequests.map((request) => (
-                      <div
-                        key={request._id}
-                        className="flex items-center px-4 py-3 border-l-4 border-l-yellow-400 bg-yellow-50"
-                      >
-                        <div className="relative">
-                          <img
-                            src={request.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
-                            alt={request.name}
-                            className="w-12 h-12 rounded-full object-cover"
-                          />
-                        </div>
-                        <div className="ml-3 flex-1 min-w-0">
-                          <h3 className="text-sm font-semibold truncate text-yellow-700">
-                            {request.name}
-                          </h3>
-                          <p className="text-xs truncate mt-1 text-yellow-600">
-                            {request.email}
-                          </p>
-                          <p className="text-xs text-yellow-500 mt-1">
-                            Request sent - waiting for response
-                          </p>
-                        </div>
-                        <div className="ml-2">
-                          <span className="px-2 py-1 bg-yellow-200 text-yellow-800 text-xs rounded">
-                            Pending
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            ) : null}
+            <FriendRequests />
+          ) : null}
         </div>
       </div>
 
@@ -739,99 +352,7 @@ const Dashboard = () => {
       <div className="flex-1 flex flex-col h-full">
         {selectedFriend ? (
           <div className="flex-1 flex flex-col h-full">
-            {/* Chat Header */}
-            <div className="relative z-50 bg-white/80 backdrop-blur border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
-              <div className="flex items-center">
-                <div className="relative">
-                  <img
-                    src={selectedFriend.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
-                    alt={selectedFriend.name}
-                    className="w-10 h-10 rounded-full object-cover"
-                  />
-                  {OnlineStatus && (
-                    <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 rounded-full border-2 border-white"></div>
-                  )}
-                </div>
-                <div className="ml-3">
-                  <h3 className="text-lg font-medium text-gray-900">
-                    {selectedFriend.name}
-                  </h3>
-                  <p className="text-sm text-gray-500">
-                    <span>
-                      {userData.blockedUsers?.includes(selectedFriend._id) ? (
-                        <span className="text-red-500 font-semibold">
-                          Blocked User
-                        </span>
-                      ) : OnlineStatus ? (
-                        "Online"
-                      ) : (
-                        lastSeen ? `Last seen ${new Date(lastSeen).toLocaleString()}` : ""
-                      )}
-                    </span>
-                  </p>
-                </div>
-              </div>
-
-              <div className="relative">
-                <button
-                  onClick={toggleFriendMenu}
-                  className="p-2 rounded-full hover:bg-gray-100"
-                >
-                  <FiMoreVertical />
-                </button>
-
-                {isFriendMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 border pointer-events-auto">
-                    <button
-                      className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
-                      onClick={() => {
-                        // Add clear chat functionality
-                        setIsFriendMenuOpen(false);
-                        clearChat();
-                      }}
-                    >
-                      <FiTrash2 /> Clear Chat
-                    </button>
-                    <button
-                      className="flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-gray-100 w-full text-left"
-                      onClick={() => {
-                        handleDeleteFriend(selectedFriend._id);
-                        setIsFriendMenuOpen(false);
-                        updateChanges(selectedFriend._id, "deleted");
-                      }}
-                    >
-                      <FiTrash2 /> Delete Friend
-                    </button>
-
-                    {activeTab === "friends" ? (
-                      <button
-                        className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
-                        onClick={() => {
-                          handleBlockUser(selectedFriend._id);
-                          setIsFriendMenuOpen(false);
-                          setSelectedFriend(null);
-                        }}
-                      >
-                        <FiSlash /> Block User
-                      </button>
-                    ) : (
-                      <button
-                        className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
-                        onClick={() => {
-                          handleUnblockUser(selectedFriend._id);
-                          setIsFriendMenuOpen(false);
-                          setSelectedFriend(null);
-                        }}
-                      >
-                        <FiSlash /> Unblock User
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Show Chat only if user is not blocked */}
+            
             {userData.blockedUsers?.includes(selectedFriend._id) ? (
               <div className="flex-1 flex items-center justify-center bg-gray-50">
                 <div className="text-center">
@@ -840,24 +361,18 @@ const Dashboard = () => {
                     User is Blocked
                   </h2>
                   <p className="text-gray-500 mb-4">
-                    You cannot send messages to this user because they are
-                    blocked.
+                    You cannot send messages to this user because they are blocked.
                   </p>
-                  <button
-                    onClick={() => {
-                      handleUnblockUser(selectedFriend._id);
-                      setSelectedFriend(null);
-                    }}
-                    className="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600"
-                  >
-                    Unblock User
-                  </button>
+                  <p className="text-sm text-gray-400">
+                    Unblock from the Blocked Users tab
+                  </p>
                 </div>
               </div>
             ) : (
               <Chat
                 friendId={selectedFriend._id}
-                userId={userData?._id} // Pass userId to Chat component
+                userId={userData?._id}
+                friendData={selectedFriend}
               />
             )}
           </div>

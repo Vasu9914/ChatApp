@@ -1,13 +1,11 @@
 import React, { useState } from "react";
-import { useAddFriend } from "../hooks/useAddFriend.js";
 import { useNavigate } from "react-router-dom";
-import API from "../api/index.js";
+import API from "../api/index.js"
 
 const AddFriend = () => {
   const [email, setEmail] = useState("");
   const [isValidEmail, setIsValidEmail] = useState(true);
   const [loading, setLoading] = useState(false);
-  const addFriendMutation = useAddFriend();
   const navigate = useNavigate();
 
   // Email validation function
@@ -22,7 +20,7 @@ const AddFriend = () => {
     setIsValidEmail(validateEmail(newEmail) || newEmail === "");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit =async (e) => {
     e.preventDefault();
 
     if(!validateEmail(email)) {
@@ -31,7 +29,7 @@ const AddFriend = () => {
     }
     setLoading(true);
     try{
-      const response = API.friendAPI.addFriend({ email });
+      const response = await API.friend.addFriend(email);
       console.log("Add friend response:", response);
       navigate("/");
     }catch(error) {
@@ -93,7 +91,7 @@ const AddFriend = () => {
                   value={email}
                   onChange={handleEmailChange}
                   onKeyPress={handleKeyPress}
-                  disabled={isLoading}
+                  disabled={loading}
                   className={`appearance-none block w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm ${
                     !isValidEmail
                       ? "border-red-300 text-red-900 placeholder-red-300"

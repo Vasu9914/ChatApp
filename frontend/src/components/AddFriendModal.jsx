@@ -1,47 +1,34 @@
 import { useState } from "react";
-import { toast } from "react-toastify";
-import { useAddFriend } from "../hooks/useAddFriend.js";
 import { validateEmail } from "../utils/helpers.js";
+import API from "../api/index.js";
 
 const AddFriendModal = ({ isOpen, onClose }) => {
   const [email, setEmail] = useState("");
   const [isValidEmail, setIsValidEmail] = useState(true);
-  const addFriendMutation = useAddFriend();
-
+  const [loading, setLoading] = useState(false);
   const handleEmailChange = (e) => {
     const newEmail = e.target.value;
     setEmail(newEmail);
     setIsValidEmail(validateEmail(newEmail) || newEmail === "");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!email.trim()) {
-      toast.error("Please enter an email address");
-      return;
-    }
 
     if (!validateEmail(email)) {
       setIsValidEmail(false);
-      toast.error("Please enter a valid email address");
       return;
     }
-
-    
-    addFriendMutation.mutate(
-      { email: email.trim() },
-      {
-        onSuccess: (data) => {
-          toast.success(`${data.friend.name} added as friend successfully!`);
-          setEmail("");
-          onClose();
-        },
-        onError: (error) => {
-        
-        },
-      }
-    );
+    setLoading(true);
+    try {
+      const response = await API.friend.addFriend(email);
+      console.log("Add friend response: in compontnt", response);      
+      onClose();
+    } catch (error) {
+      console.error("Error adding friend:", error);
+    }finally {
+      setLoading(false);
+    }
   };
 
   const handleKeyPress = (e) => {
@@ -97,7 +84,7 @@ const AddFriendModal = ({ isOpen, onClose }) => {
               value={email}
               onChange={handleEmailChange}
               onKeyPress={handleKeyPress}
-              disabled={isLoading}
+              disabled={loading}
               className={`w-full px-3 py-2 border rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-green-500 focus:border-green-500 sm:text-sm ${
                 !isValidEmail
                   ? "border-red-300 text-red-900 placeholder-red-300"
@@ -118,7 +105,7 @@ const AddFriendModal = ({ isOpen, onClose }) => {
             <button
               type="button"
               onClick={onClose}
-              disabled={isLoading}
+              disabled={loading}
               className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
             >
               Cancel
@@ -126,11 +113,11 @@ const AddFriendModal = ({ isOpen, onClose }) => {
             <button
               type="submit"
               disabled={
-                isLoading || !email.trim() || !isValidEmail
+                loading || !email.trim() || !isValidEmail
               }
               className="px-4 py-2 text-sm font-medium text-white bg-green-600 border border-transparent rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
-              {isLoading ? (
+              {loading ? (
                 <>
                   <svg
                     className="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline"

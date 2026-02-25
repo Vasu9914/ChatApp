@@ -1,7 +1,6 @@
 import messageModel from "../models/messageModel.js";
 import { redisClient } from "../config/redisClient.js";
 import userModel from "../models/userModel.js";
-import getRoomId from "../services/getRoomId.js";
 import { v2 as cloudinary } from "cloudinary";
 import mongoose from "mongoose";
 const getMessages = async (req, res) => {
@@ -120,37 +119,61 @@ const sendMessage = async (req, res) => {
       ...newMessage.toObject(),
       timestamp: new Date(),
     };
-
-    // Emit to receiver and sender
     io.to(receiverId.toString()).emit("newMessage", messageData);
     io.to(senderId.toString()).emit("newMessage", messageData);
     console.log("Emitted newMessage to rooms:", receiverId, senderId);
-
-
-
-    io.to(receiverId.toString()).emit("updatelastmessage", {
-      friendId: senderId.toString(), // Add the sender ID as friendId
-      content: content || "",
-      image: imageUrl || "",
-      timestamp: new Date().toISOString(),
-    });
-
-
+    
     console.log("Saved last message in Redis for user:", receiverId);
-    // Increment unread count in Redis
-    const unreadCountKey = `user:${receiverId}:unreadCounts`;
-    const currentUnreadCount = await redisClient.hGet(
-      unreadCountKey,
-      senderId.toString()
-    );
-    const newUnreadCount = currentUnreadCount
+    
+    // ⭐ SMART UNREAD LOGIC: Check if receiver is actively viewing this chat
+    const receiverSockets = io.sockets.sockets;
+    let isReceiverViewingChat = false;
+    
+    console.log(`🔍 Checking active chats for receiver ${receiverId.toString()}:`);
+    for (const [socketId, socket] of receiverSockets) {
+      console.log(
+        `   Socket ${socketId}: userId=${socket.userId}, activeChat=${socket.activeChat}`
+      );
+      if (
+        socket.userId === receiverId.toString() &&
+        socket.activeChat === senderId.toString()
+      ) {
+        isReceiverViewingChat = true;
+        console.log(
+          `✅ MATCH: User ${receiverId} is viewing chat with ${senderId} - NOT incrementing unread`
+        );
+        break;
+      }
+    }
+    
+    // Only increment unread count if user is NOT viewing the chat
+    
+    if (!isReceiverViewingChat) {
+      io.to(receiverId.toString()).emit("updatelastmessage", {
+        friendId: senderId.toString(),
+        content: content || "",
+        image: imageUrl || "",
+        timestamp: new Date().toISOString(),
+      });
+      const unreadCountKey = `user:${receiverId}:unreadCounts`;
+      const currentUnreadCount = await redisClient.hGet(
+        unreadCountKey,
+        senderId.toString()
+      );
+      const newUnreadCount = currentUnreadCount
       ? parseInt(currentUnreadCount) + 1
       : 1;
-    await redisClient.hSet(
-      unreadCountKey,
-      senderId.toString(),
-      newUnreadCount.toString()
-    );
+      await redisClient.hSet(
+        unreadCountKey,
+        senderId.toString(),
+        newUnreadCount.toString()
+      );
+      console.log(
+        `📈 User ${receiverId} is NOT viewing - incremented unread count to ${newUnreadCount}`
+      );
+    } else {
+      console.log(`⏭️ Skipped increment - receiver is viewing the chat`);
+    }
 
     const lastMessageKey = `user:${receiverId}:lastMessageFrom:${senderId}`;
     await redisClient.hSet(lastMessageKey, {
@@ -333,11 +356,10 @@ const clearChat = async (req, res) => {
         { sender: friendId, receiver: userId },
       ],
     });
-    const roomId = getRoomId(userId, friendId);
-    // Notify both users in the chat room
-    console.log("Room Id", roomId);
 
-    io.to(roomId.toString()).emit("chatCleared", { userId, friendId });
+    // Emit to both users directly (they joined their individual user rooms)
+    io.to(userId.toString()).emit("chatCleared", { userId, friendId });
+    io.to(friendId.toString()).emit("chatCleared", { userId, friendId });
       
     io.to(friendId.toString()).emit("updatelastmessage", {
     friendId: userId.toString(), // Add the sender ID as friendId
@@ -366,8 +388,7 @@ const clearChat = async (req, res) => {
     
     await redisClient.hDel(`user:${userId}:unreadCounts`, friendId.toString());
 
-
-    console.log("Chat cleared and users notified in room:", roomId);
+    console.log("Chat cleared and users notified");
     return res.status(200).json({
       success: true,
       message: "Chat cleared successfully",

@@ -131,6 +131,9 @@ const UserContextProvider = ({ children }) => {
     });
 
     socket.on("updatelastmessage",(data)=>{
+      console.log("updatelastmessage event received:", data);
+      console.log("Looking for friendId:", data.friendId);
+      
       if (!data.friendId) {
         console.error("No friendId in updatelastmessage event data!");
         return;
@@ -206,7 +209,6 @@ const UserContextProvider = ({ children }) => {
       socket.emit("leaveUserRoom", userData?._id);
       socket.off("passwordReset");
       socket.off("updatelastmessage");
-      socket.off("friendRequestAccepted");
       socket.off("friendRequestRejected");
       socket.off("friendRequestReceived");
       socket.off("friendRequestSent");

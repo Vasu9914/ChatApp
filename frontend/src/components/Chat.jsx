@@ -1,17 +1,252 @@
-import { ChatProvider } from "../contexts/ChatContext.jsx";
-import useChatMessages from "../hooks/useChatMessages.js";
+import { use, useEffect, useState } from "react";
+import { getMessages, clearChat } from "../api/messagesApi.js";
 import MessageList from "./MessageList.jsx";
 import MessageInput from "./MessageInput.jsx";
+import socket from "../services/socket.js";
+import { toast } from "react-toastify";
+import API from "../api/index.js";
 
-export default function Chat({ friendId, userId }) {
-  const chat = useChatMessages(friendId, userId);
+export default function Chat({ friendId, userId, friendData }) {
+  const [messages, setMessages] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+
+  // Get friend info
+  const friend = typeof friendData === 'object' && friendData._id ? friendData : {};
+  const friendName = friend.name || "User";
+  const isOnline = friend.isOnline || false;
+  const lastSeen = friend.lastSeen ? new Date(friend.lastSeen).toLocaleString() : "Offline";
+
+  useEffect(() => {
+    if (!friendId || !userId) return;
+
+    // ⭐ EMIT: User is now viewing this chat
+    socket.emit("joinChatRoom", {
+      myId: userId,
+      friendId: friendId,
+    });
+    console.log(`📤 Emitted joinChatRoom - User ${userId} viewing chat with ${friendId}`);
+
+    const fetchMessages = async () => {
+      setLoading(true);
+      try {
+        const response = await getMessages(friendId, 0, 50);
+        if (response.success) {
+          setMessages(response.messages || []);
+        }
+      } catch (error) {
+        console.error("Error fetching messages:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchMessages();
+
+    // Cleanup: Emit when leaving chat
+    return () => {
+      socket.emit("LeaveChatRoom", {
+        myId: userId,
+        friendId: friendId,
+      });
+      console.log(`📤 Emitted LeaveChatRoom - User ${userId} left chat with ${friendId}`);
+    };
+  }, [friendId, userId]);
+
+   const handleClearChat = async () => {
+
+    setClearing(true);
+    try {
+      const response = await API.message.clearChat(friendId);
+      setMessages([]);
+    } catch (error) {
+      console.error("Error clearing chat:", error);
+        
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const handleDelete = async (messageId) => {
+    try {
+         await API.message.deleteMessage(messageId);
+        setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
+    } catch (error) {
+        console.error("Error deleting message:", error);
+    }
+  }
+
+  const handleBlockUser = async () => {
+    try {
+      const response = await API.friend.blockFriend(friendId);
+    } catch (error) {
+      console.error("Error blocking user:", error);
+    }
+  }
+
+  // Listen for real-time messages
+  useEffect(() => {
+    const handleNewMessage = async (messageData) => {
+      console.log("New message received:", messageData);
+      
+      // ⭐ If message is from friend and chat is open, mark as READ
+      if (messageData.sender !== userId) {
+        console.log(`📨 Message from friend - marking as read`);
+        // Mark as read on backend
+        try {
+          await API.message.markAsRead(friendId);
+        } catch (error) {
+          console.error("Error marking as read:", error);
+        }
+        // Set isRead to true in frontend
+        messageData.isRead = true;
+      }
+      
+      setMessages((prev) => {
+        if (prev.some(msg => msg._id === messageData._id)) {
+          return prev; 
+        }
+        return [...prev, messageData];
+      });
+    };
+
+    socket.on("newMessage", handleNewMessage);
+
+    return () => {
+      socket.off("newMessage", handleNewMessage);
+    };
+  }, [friendId, userId]);
+
+
+
+
+
+  // Listen for chat cleared event
+  useEffect(() => {
+    const handleChatCleared = (data) => {
+      console.log("Chat cleared:", data);
+      if(data.friendId.toString() === userId.toString()) {
+        setMessages([]);
+        toast.info("Chat has been cleared");
+      }
+    };
+
+    const handleMessageDeleted = (data) => {
+      console.log("Message deleted:", data);
+      setMessages((prev) => prev.filter((msg) => msg._id !== data.messageId));
+    };
+
+    const handleMessagesRead = (data) => {
+      console.log("Messages marked as read:", data);
+      setMessages((prev) =>
+        prev.map((msg) => ({
+          ...msg,
+          isRead: true,
+        }))
+      );
+    };
+
+    socket.on("chatCleared", handleChatCleared);
+    socket.on("messageDeleted", handleMessageDeleted);
+    socket.on("messagesRead", handleMessagesRead);
+
+    return () => {
+      socket.off("chatCleared", handleChatCleared);
+      socket.off("messageDeleted", handleMessageDeleted);
+      socket.off("messagesRead", handleMessagesRead);
+    };
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p className="text-gray-500">Loading messages...</p>
+      </div>
+    );
+  }
 
   return (
-    <ChatProvider value={chat}>
-      <div className="flex flex-col h-full bg-white">
-        <MessageList />
-        <MessageInput />
+    <div className="flex flex-col h-full bg-gray-50">
+      {/* Chat Header with Friend Info */}
+      <div className="bg-white border-b border-gray-200 px-4 py-3 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3 flex-1">
+            {/* Friend Avatar */}
+            <div className="flex-shrink-0">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg">
+                {friendData.avatar ? (
+                  <img
+                    src={friendData.avatar}
+                    alt="Friend Avatar"
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  friendData.name ? friendData.name.charAt(0).toUpperCase() : "None"
+                )}
+              </div>
+            </div>
+            {/* Friend Info */}
+            <div className="flex-1 min-w-0">
+              <h2 className="text-lg font-semibold text-gray-900 truncate">{friendName}</h2>
+              <p className="text-sm text-gray-500">
+                {isOnline ? (
+                  <span className="flex items-center gap-1">
+                    <span className="w-2 h-2 bg-green-500 rounded-full inline-block"></span>
+                    Active now
+                  </span>
+                ) : (
+                  <span>Last seen {lastSeen}</span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          {/* Options Menu */}
+          <div className="relative">
+            <button
+              onClick={() => setShowOptions(!showOptions)}
+              className="p-2 hover:bg-gray-100 rounded-full transition text-gray-600"
+              title="More options"
+            >
+              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="5" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="12" cy="19" r="2" />
+              </svg>
+            </button>
+
+            {/* Dropdown Menu */}
+            {showOptions && (
+              <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-10">
+                <button
+                  onClick={() => {
+                    handleClearChat();
+                    setShowOptions(false);
+                  }}
+                  disabled={clearing || messages.length === 0}
+                  className="w-full text-left px-4 py-2 hover:bg-gray-100 text-red-600 hover:text-red-700 disabled:text-gray-400 disabled:hover:bg-white transition text-sm font-medium"
+                >
+                  {clearing ? "Clearing..." : " Clear Chat"}
+                </button>
+                <div className="border-t border-gray-200"></div>
+                <button
+                  onClick={() => {
+                    handleBlockUser();
+                  }}
+                  className="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-700 transition text-sm font-medium"
+                >
+                  ⛔ Block User
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
-    </ChatProvider>
+      
+      {/* Messages and Input */}
+      <MessageList messages={messages} userId={userId} onDelete={handleDelete} />
+      <MessageInput friendId={friendId} userId={userId} setMessages={setMessages} />
+    </div>
   );
 }

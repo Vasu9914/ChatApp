@@ -4,9 +4,8 @@ import userModel from "../models/userModel.js";
 const userAuth = async (req, res, next) => {
   //this consider as a Bearer token
   const token = req.headers.authorization?.split(" ")[1] || req.headers.token;
-  console.log("Token received in userAuth middleware:", token); // Debug log
   if (!token) {
-    console.log("No token found in headers or cookies");
+    // Token not found - user not authenticated
     return res.status(401).json({
       success: false,
       message: "No authentication token provided. Please log in again.",

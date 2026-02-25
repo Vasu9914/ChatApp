@@ -3,11 +3,10 @@ dotenv.config();
 
 import { createClient } from "redis";
 
-console.log("Redis Config Debug:");
-console.log("Username:", process.env.REDIS_USERNAME);
-console.log("Password:", process.env.REDIS_PASSWORD);
-console.log("Host:", process.env.REDIS_HOST);
-console.log("Port:", process.env.REDIS_PORT);
+// ⚠️ DO NOT LOG SENSITIVE CREDENTIALS IN PRODUCTION
+if (process.env.NODE_ENV === "development") {
+  console.log("Redis Config: Connecting to", process.env.REDIS_HOST);
+}
 
 const redisClient = createClient({
   username: process.env.REDIS_USERNAME,

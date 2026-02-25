@@ -1,121 +1,105 @@
-import { useChat } from "../contexts/ChatContext.jsx";
+import { useEffect, useRef, useState } from "react";
 
-export default function MessageList() {
-  const {
-    messages,
-    deleteMsg,
-    copyMessage,
-    dropdownId,
-    setDropdownId,
-    chatBoxRef,
-    handleScroll,
-    loading,
-    page,
-    hasMore,
-    userId,
-  } = useChat();
+export default function MessageList({ messages, userId, onDelete }) {
+  const messagesEndRef = useRef(null);
+  const [openMenuId, setOpenMenuId] = useState(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
 
   return (
-    <div
-      ref={chatBoxRef}
-      onScroll={handleScroll}
-      className="flex-1 overflow-y-auto p-3 relative bg-white min-h-0"
-    >
-      {loading && page > 0 && (
-        <div className="text-center py-2 text-gray-500 text-sm sticky top-0 bg-white/90">
-          Loading more...
+    <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-gradient-to-b from-gray-50 to-white">
+      {messages.length === 0 ? (
+        <div className="flex items-center justify-center h-full">
+          <div className="text-center">
+            <p className="text-gray-400 text-lg">No messages yet</p>
+            <p className="text-gray-300 text-sm mt-2">Start a conversation... 👋</p>
+          </div>
         </div>
-      )}
-
-      {messages.map((msg, index) => {
-        // Determine ownership by comparing message sender to current userId
-        const msgSender = msg.sender? String(msg.sender) : String(msg.senderId || "");
-        const isOwn = msgSender === String(userId);
-        return (
+      ) : (
+        messages.map((message,index) => (
           <div
             key={index}
-            className={`mt-2 flex ${isOwn ? "justify-end" : "justify-start"}`}
+            className={`flex gap-2 group ${
+              message.sender === userId ? "justify-end" : "justify-start"
+            }`}
           >
-            <div className="relative group">
+            <div className="relative flex items-end gap-2 max-w-xs sm:max-w-sm lg:max-w-md">
+              {/* Message Bubble */}
               <div
-                className={`px-3 py-2 rounded-lg text-sm max-w-xs relative ${
-                  isOwn
-                    ? "bg-blue-500 text-white"
-                    : "bg-gray-200 text-gray-800"
-                } ${
-                  msg.status === "sending" || msg.status === "failed" 
-                    ? "opacity-50" 
-                    : ""
+                className={`px-4 py-2 rounded-2xl shadow-sm transition ${
+                  message.sender === userId
+                    ? "bg-green-500 text-white rounded-br-none"
+                    : "bg-white text-gray-900 border border-gray-200 rounded-bl-none"
                 }`}
               >
-                {msg.content == "" ? (
+                {message.image && (
                   <img
-                    src={msg.image}
-                    alt="Message"
-                    className="max-w-full h-auto rounded-lg"
-                    onClick={() => {
-                      window.open(msg.image, "_blank");
-                    }}
+                    src={message.image}
+                    alt="message"
+                    className="max-w-xs rounded-lg mb-2"
                   />
-                ) : (
-                  <div>{msg.content}</div>
                 )}
-
-                {/* Message options button */}
-                {isOwn && (
-                  <button
-                    className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 bg-gray-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs transition-opacity"
-                    onClick={() =>
-                      setDropdownId(dropdownId === msg._id ? null : msg._id)
-                    }
-                  >
-                    ⋮
-                  </button>
-                )}
-              </div>
-
-              {/* Message dropdown menu */}
-              {dropdownId === msg._id && (
-                <div
-                  className={`absolute top-full mt-1 w-32 bg-white rounded-lg shadow-lg z-50 border ${
-                    isOwn ? "right-0" : "left-0"
+                <p className="break-words leading-relaxed">{message.content}</p>
+                <p
+                  className={`text-xs mt-1 flex items-center gap-1 ${
+                    message.sender === userId
+                      ? "text-green-100"
+                      : "text-gray-500"
                   }`}
                 >
+                  {new Date(message.createdAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                  {message.sender === userId && (
+                    <span title={message.isRead ? "Read" : "Sent"}>
+                      {message.isRead ? "✓✓" : "✓"}
+                    </span>
+                  )}
+                </p>
+              </div>
+
+              {/* Dropdown Menu - Only for sender's messages */}
+              {message.sender === userId && (
+                <div className="relative">
                   <button
-                    className="block px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
-                    onClick={() => copyMessage(msg.content)}
+                    onClick={() => setOpenMenuId(openMenuId === message._id ? null : message._id)}
+                    className="p-1 rounded-full hover:bg-gray-200 opacity-0 group-hover:opacity-100 transition-opacity text-gray-600"
+                    title="Message options"
                   >
-                    Copy
+                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                      <circle cx="6" cy="12" r="2" />
+                      <circle cx="12" cy="12" r="2" />
+                      <circle cx="18" cy="12" r="2" />
+                    </svg>
                   </button>
 
-                  {isOwn && (
-                    <button
-                      className="block px-3 py-2 text-sm text-red-600 hover:bg-gray-100 w-full text-left"
-                      onClick={() => deleteMsg(msg._id)}
-                    >
-                      Delete
-                    </button>
+                  {openMenuId === message._id && (
+                    <div className="absolute right-0 top-full mt-2 w-40 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                      <button
+                        onClick={() => {
+                          onDelete(message._id);
+                          setOpenMenuId(null);
+                        }}
+                        className="block w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 rounded-lg font-medium transition"
+                      >
+                         Delete
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
             </div>
           </div>
-        );
-      })}
-
-      {!hasMore && messages.length > 0 && (
-        <div className="text-center py-2 text-gray-400 text-xs">
-          No more messages
-        </div>
+        ))
       )}
-
-      {/* Click outside to close dropdowns */}
-      {dropdownId && (
-        <div
-          className="fixed inset-0 z-40"
-          onClick={() => setDropdownId(null)}
-        />
-      )}
+      <div ref={messagesEndRef} />
     </div>
   );
 }

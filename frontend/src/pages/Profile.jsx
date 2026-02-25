@@ -22,7 +22,7 @@ const Profile = () => {
     
     setIsLoading(true);
     try {
-      const response = await API.authAPI.updateProfile(formData);
+      const response = await API.auth.updateProfile(formData);
       console.log("Profile update response:", response);
     } catch (error) {
       console.error("Error updating profile:", error);

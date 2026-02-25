@@ -6,6 +6,7 @@ export const getMessages = async (friendId, page = 0, limit = 20) => {
     params: { page, limit }, 
   });
   
+  console.log("getMessages response:", res.data);
 
   return res.data; 
 };

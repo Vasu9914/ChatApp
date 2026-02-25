@@ -23,7 +23,7 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const response = await API.authAPI.login(formData);
+      const response = await API.auth.login(formData);
       setToken(response.token);
       navigate("/");
     } catch (error) {

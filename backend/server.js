@@ -47,18 +47,30 @@ io.on("connection", (socket) => {
   socket.on("joinChatRoom", ({ myId, friendId }) => {
     const roomId = getRoomId(myId, friendId);
     socket.join(roomId);
+    
+    // ⭐ TRACK ACTIVE CHAT: Store which friend the user is currently viewing
+    socket.activeChat = friendId.toString();
+    socket.userId = myId.toString();
+    
     console.log(`User ${myId} joined chat room: ${roomId}`);
+    console.log(`⭐ User ${myId} is now viewing chat with ${friendId}`);
   });
 
   socket.on("LeaveChatRoom", ({ myId, friendId }) => {
     const roomId = getRoomId(myId, friendId);
     socket.leave(roomId);
+    
+    // ⭐ CLEAR ACTIVE CHAT: User is no longer viewing this chat
+    socket.activeChat = null;
+    
     console.log(`User ${myId} left chat room: ${roomId}`);
+    console.log(`User ${myId} is no longer viewing chat`);
   });
 
   socket.on("joinRoom", async (userId) => {
     socket.join(userId);
-    socket.userId = userId; // store userId in socket object for later use
+    socket.userId = userId.toString(); // Ensure string format for consistency
+    socket.activeChat = null; // Initialize activeChat
 
     // Stringify the object before storing in Redis
     const onlineStatus = JSON.stringify({
