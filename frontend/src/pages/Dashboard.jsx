@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
+import { FiMoreVertical ,FiSearch ,FiPlus, FiUser, FiLogOut} from "react-icons/fi";
 import API from "../api/index.js";
 import AddFriendModal from "../components/AddFriendModal.jsx";
 import BlockedUsers from "../components/BlockedUsers.jsx";
@@ -7,7 +8,6 @@ import Chat from "../components/Chat.jsx";
 import FriendRequests from "../components/FriendRequests.jsx";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
 import { UserContext } from "../contexts/UserContext.jsx";
-import useSocketStatus from "../hooks/useSocketStatus.js";
 import socket from "../services/socket.js";
 const Dashboard = () => {
   const { friendData, userData, isLoadingFriends, setUserData, resetUnreadCount,setFriendData } =
@@ -147,7 +147,7 @@ const Dashboard = () => {
 
 
   return (
-    <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200">
+    <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200" onClick={() => isAddOptionOpen && setIsAddOptionOpen(false)}>
       {/* Sidebar - Friends List */}
       <div className="w-80 bg-white/90 backdrop-blur border-r border-gray-200 flex flex-col shadow-sm">
         {/* Tabs for Friends / Blocked Friends */}
@@ -192,13 +192,13 @@ const Dashboard = () => {
             Blocked
           </button>
         </div>
-        <div className="relative z-50 p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+        <div className="p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
           <div>
             <h2 className="text-xl font-semibold text-gray-800 leading-tight">Chats</h2>
             <p className="text-xs text-gray-500">{userData?.email}</p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative">
+            <div className="relative z-50" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setIsAddOptionOpen((prev) => !prev)}
                 className="p-2 rounded-full hover:bg-gray-100"
@@ -284,15 +284,25 @@ const Dashboard = () => {
                   }}
                 >
                   <div className="relative">
-                    <img
-                      src={friend.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL} 
-                      alt={friend.name}
-                      className={`w-12 h-12 rounded-full object-cover transition-all duration-200 ${
+                    {friend.avatar ? (
+                      <img
+                        src={friend.avatar}
+                        alt={friend.name}
+                        className={`w-12 h-12 rounded-full object-cover transition-all duration-200 ${
+                          selectedFriend?._id === friend._id
+                            ? "ring-2 ring-green-400 ring-offset-2"
+                            : ""
+                        }`}
+                      />
+                    ) : (
+                      <div className={`w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center font-semibold text-lg transition-all duration-200 ${
                         selectedFriend?._id === friend._id
                           ? "ring-2 ring-green-400 ring-offset-2"
                           : ""
-                      }`}
-                    />
+                      }`}>
+                        {friend.name?.charAt(0).toUpperCase()}
+                      </div>
+                    )}
                   </div>
                   <div className="ml-3 flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -403,18 +413,6 @@ const Dashboard = () => {
 
       {/* Click outside to close friend menu */}
       {/* Click outside overlays to close open menus */}
-      {isAddOptionOpen && (
-        <div
-          className="fixed inset-0 z-40"
-          onClick={() => setIsAddOptionOpen(false)}
-        />
-      )}
-      {isFriendMenuOpen && (
-        <div
-          className="fixed inset-0 z-40"
-          onClick={() => setIsFriendMenuOpen(false)}
-        />
-      )}
     </div>
   );
 };

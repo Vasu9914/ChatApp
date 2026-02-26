@@ -1,11 +1,11 @@
 import { useContext, useEffect, useState } from "react";
-import { toast } from "react-toastify";
 import { FriendRequestResponse, getAllRequests } from "../api/friendApi.js";
 import API from "../api/index.js";
 import { UserContext } from "../contexts/UserContext.jsx";
+import socket from "../services/socket.js";
 
 const FriendRequests = () => {
-  const { setUserData, setFriendData } = useContext(UserContext);
+  const { setUserData, setFriendData, userData } = useContext(UserContext);
   const [requestsData, setRequestsData] = useState({
     pendingRequests: [],
     sentRequests: []
@@ -17,9 +17,19 @@ const FriendRequests = () => {
       setIsLoadingRequests(true);
       const response = await API.friend.getAllRequests();
       console.log("Fetched requests:", response);
+      
+      // Filter out blocked users from pending and sent requests
+      const blockedUserIds = userData?.blockedUsers?.map(u => u._id || u) || [];
+      const filteredPending = (response.pendingRequests || []).filter(
+        req => !blockedUserIds.includes(req._id)
+      );
+      const filteredSent = (response.sentRequests || []).filter(
+        req => !blockedUserIds.includes(req._id)
+      );
+      
       setRequestsData({
-        pendingRequests: response.pendingRequests || [],
-        sentRequests: response.sentRequests || []
+        pendingRequests: filteredPending,
+        sentRequests: filteredSent
       });
     } catch (error) {
       console.error("Error fetching requests:", error);
@@ -31,11 +41,46 @@ const FriendRequests = () => {
 
   useEffect(() => {
     fetchRequests();
-  }, []);
+    
+    // Listen for real-time friend request events
+    const handleFriendRequestReceived = () => {
+      console.log("New friend request received - refetching requests");
+      fetchRequests();
+    };
+    
+    const handleFriendRequestSent = () => {
+      console.log("Friend request response received - refetching requests");
+      fetchRequests();
+    };
+    
+    const handleFriendRequestAccepted = () => {
+      console.log("Friend request accepted - refetching sent requests");
+      fetchRequests();
+    };
+    
+    const handleFriendRequestRejected = () => {
+      console.log("Friend request rejected - refetching sent requests");
+      fetchRequests();
+    };
+    
+    // Subscribe to socket events
+    socket.on("friendRequestReceived", handleFriendRequestReceived);
+    socket.on("friendRequestSent", handleFriendRequestSent);
+    socket.on("friendRequestAccepted", handleFriendRequestAccepted);
+    socket.on("friendRequestRejected", handleFriendRequestRejected);
+    
+    return () => {
+      socket.off("friendRequestReceived", handleFriendRequestReceived);
+      socket.off("friendRequestSent", handleFriendRequestSent);
+      socket.off("friendRequestAccepted", handleFriendRequestAccepted);
+      socket.off("friendRequestRejected", handleFriendRequestRejected);
+    };
+  }, [userData?.blockedUsers]);
 
   const FriendRequestResponseCall = async (friendId, action) => {
     try {
       const response = await FriendRequestResponse(friendId, action);
+      console.log(`Response for ${action} request:`, response);
       if (response.success) {
         if (action === 'accept') {
           // Update context with complete user data
@@ -48,7 +93,7 @@ const FriendRequests = () => {
             ...prev,
             pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
           }));
-          toast.success("Friend request accepted!");
+          
           
         } else if (action === 'reject') {
           // Update context with complete user data
@@ -60,14 +105,11 @@ const FriendRequests = () => {
             ...prev,
             pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
           }));
-          toast.info("Friend request rejected");
+          
         }
-      } else {
-        toast.error(response.message || "Failed to process request");
       }
     } catch (error) {
       console.error("Error handling friend request:", error);
-      toast.error("Error processing friend request");
     }
   };
 
@@ -105,11 +147,17 @@ const FriendRequests = () => {
               className="flex items-center px-4 py-3 border-l-4 border-l-blue-400 bg-blue-50 hover:bg-blue-100 transition-colors"
             >
               <div className="relative">
-                <img
-                  src={request.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
-                  alt={request.name}
-                  className="w-12 h-12 rounded-full object-cover"
-                />
+                {request.avatar ? (
+                  <img
+                    src={request.avatar}
+                    alt={request.name}
+                    className="w-12 h-12 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center font-semibold text-lg">
+                    {request.name?.charAt(0).toUpperCase()}
+                  </div>
+                )}
               </div>
               <div className="ml-3 flex-1 min-w-0">
                 <h3 className="text-sm font-semibold truncate text-blue-700">
@@ -128,14 +176,20 @@ const FriendRequests = () => {
                   className="w-8 h-8 bg-green-500 text-white rounded-full hover:bg-green-600 transition-colors flex items-center justify-center"
                   title="Accept Request"
                 >
-                  ✅
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  
                 </button>
                 <button
                   onClick={() => FriendRequestResponseCall(request._id, 'reject')}
                   className="w-8 h-8 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors flex items-center justify-center"
                   title="Reject Request"
                 >
-                  ❌
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  
                 </button>
               </div>
             </div>
@@ -159,11 +213,17 @@ const FriendRequests = () => {
               className="flex items-center px-4 py-3 border-l-4 border-l-yellow-400 bg-yellow-50 hover:bg-yellow-100 transition-colors"
             >
               <div className="relative">
-                <img
-                  src={request.avatar || import.meta.env.VITE_DEFAULT_PROFILE_PIC_URL}
-                  alt={request.name}
-                  className="w-12 h-12 rounded-full object-cover"
-                />
+                {request.avatar ? (
+                  <img
+                    src={request.avatar}
+                    alt={request.name}
+                    className="w-12 h-12 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center font-semibold text-lg">
+                    {request.name?.charAt(0).toUpperCase()}
+                  </div>
+                )}
               </div>
               <div className="ml-3 flex-1 min-w-0">
                 <h3 className="text-sm font-semibold truncate text-yellow-700">

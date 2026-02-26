@@ -14,6 +14,7 @@ import otpRouter from "./routes/otpRoute.js";
 import getRoomId from "./services/getRoomId.js";
 import connectRedis from "./config/redisClient.js";
 import { setIO } from "./config/socket.js";
+import userModel from "./models/userModel.js";
 connectDB();
 connectCloudinary();
 const app = express();
@@ -85,12 +86,33 @@ io.on("connection", (socket) => {
     await redisClient.set(`user:${userId}:online`, onlineStatus);
     await redisClient.expire(`user:${userId}:online`, 3600); // expires after 1 hour
 
-    // broadcast online status to all clients
-    socket.broadcast.emit("statusChanged", {
-      userId: userId,
-      isOnline: true,
-      lastSeen: new Date(),
-    });
+    // Emit online status only to users who haven't blocked this user
+    try {
+      const user = await userModel.findById(userId);
+      if (user) {
+        const friendIds = user.friends || [];
+        // Send status to all friends except those who blocked this user
+        for (let friendId of friendIds) {
+          const friend = await userModel.findById(friendId);
+          // Only send if friend hasn't blocked this user
+          if (friend && !(friend.blockedUsers || []).includes(userId)) {
+            io.to(friendId.toString()).emit("statusChanged", {
+              userId: userId,
+              isOnline: true,
+              lastSeen: new Date(),
+            });
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error broadcasting online status:", error);
+      // Fallback to broadcast if error
+      socket.broadcast.emit("statusChanged", {
+        userId: userId,
+        isOnline: true,
+        lastSeen: new Date(),
+      });
+    }
 
     console.log(`User ${userId} joined room and marked online in Redis`);
   });
@@ -125,11 +147,33 @@ io.on("connection", (socket) => {
         `User ${socket.userId} disconnected and marked offline in Redis`
       );
 
-      socket.broadcast.emit("statusChanged", {
-        userId: socket.userId,
-        isOnline: false,
-        lastSeen: new Date(),
-      });
+      // Emit offline status only to users who haven't blocked this user
+      try {
+        const user = await userModel.findById(socket.userId);
+        if (user) {
+          const friendIds = user.friends || [];
+          // Send status to all friends except those who blocked this user
+          for (let friendId of friendIds) {
+            const friend = await userModel.findById(friendId);
+            // Only send if friend hasn't blocked this user
+            if (friend && !(friend.blockedUsers || []).includes(socket.userId)) {
+              io.to(friendId.toString()).emit("statusChanged", {
+                userId: socket.userId,
+                isOnline: false,
+                lastSeen: new Date(),
+              });
+            }
+          }
+        }
+      } catch (error) {
+        console.error("Error broadcasting offline status:", error);
+        // Fallback to broadcast if error
+        socket.broadcast.emit("statusChanged", {
+          userId: socket.userId,
+          isOnline: false,
+          lastSeen: new Date(),
+        });
+      }
     }
     console.log("Client disconnected:", socket.id, "Reason:", reason);
   });

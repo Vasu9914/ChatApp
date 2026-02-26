@@ -221,6 +221,22 @@ const AddFriend = async (req, res) => {
       });
     }
     
+    // Check if user has blocked this friend
+    if (user.blockedUsers && user.blockedUsers.includes(friend._id)) {
+      return res.status(400).json({
+        success: false,
+        message: "You have blocked this user. Unblock them first to send a friend request",
+      });
+    }
+    
+    // Check if friend has blocked this user
+    if (friend.blockedUsers && friend.blockedUsers.includes(user._id)) {
+      return res.status(400).json({
+        success: false,
+        message: "This user has blocked you. You cannot send them a friend request",
+      });
+    }
+    
     if (user.friends && user.friends.includes(friend._id)) {
       return res.status(400).json({
         success: false,
@@ -594,6 +610,12 @@ const blockUser = async (req, res) => {
     // Remove from friends list if they're a friend
     user.friends = (user.friends || []).filter(id => id.toString() !== friendId.toString());
     
+    // Clear any pending requests from the blocked user
+    user.pendingRequests = (user.pendingRequests || []).filter(id => id.toString() !== friendId.toString());
+    
+    // Clear any sent requests to the blocked user
+    user.sentRequests = (user.sentRequests || []).filter(id => id.toString() !== friendId.toString());
+    
     await user.save();
     
     // Fetch updated user with populated friends and blockedUsers
@@ -787,6 +809,22 @@ const acceptRequest = async (req, res) => {
       });
     }
 
+    // Check if user has blocked the requester
+    if ((user.blockedUsers || []).includes(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "You have blocked this user. Unblock them first to accept their request",
+      });
+    }
+    
+    // Check if requester has blocked the user
+    if ((requester.blockedUsers || []).includes(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "This user has blocked you. Their requests cannot be accepted",
+      });
+    }
+
     console.log("Checking if they are already friends");
     console.log("User's friends:", user.friends);
     
@@ -914,6 +952,20 @@ const rejectRequest = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "This user is already in your friend list",
+      });
+    }
+    
+    // Auto-reject if user has blocked this requester
+    if ((user.blockedUsers || []).includes(friendId)) {
+      user.pendingRequests = (user.pendingRequests || []).filter(id => id.toString() !== friendId);
+      requester.sentRequests = (requester.sentRequests || []).filter(id => id.toString() !== userId.toString());
+      await user.save();
+      await requester.save();
+      
+      return res.status(200).json({
+        success: true,
+        message: "Request rejected (blocked user auto-rejected)",
+        user
       });
     }
     
