@@ -175,7 +175,10 @@ io.on("connection", (socket) => {
         });
       }
     }
-    console.log("Client disconnected:", socket.id, "Reason:", reason);
+    // Only log disconnects in development to reduce noise
+    if (process.env.NODE_ENV !== 'production') {
+      console.log("Client disconnected:", socket.id, "Reason:", reason);
+    }
   });
 });
 
