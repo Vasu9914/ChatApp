@@ -2,19 +2,22 @@ import nodemailer from "nodemailer";
 
 async function sendOtpEmail(toEmail, otp) {
   try {
-    if (!process.env.MAILTRAP_USER || !process.env.MAILTRAP_PASS) {
-      throw new Error("Mailtrap credentials not configured. Set MAILTRAP_USER and MAILTRAP_PASS in .env");
+    if (!process.env.EMAIL_USERNAME || !process.env.EMAIL_PASSWORD) {
+      throw new Error("Email credentials not configured. Set EMAIL_USERNAME and EMAIL_PASSWORD in .env");
     }
 
-    // Create Mailtrap transporter
-    const transporter = nodemailer.createTransport({
-      host: "sandbox.smtp.mailtrap.io",
-      port: 2525,
-      auth: {
-        user: process.env.MAILTRAP_USER,
-        pass: process.env.MAILTRAP_PASS
-      }
-    });
+     let transporter = nodemailer.createTransport({
+        host: "smtp.gmail.com",
+        port: 587, // or 465
+        secure: false, // true for 465, false for 587 (TLS)
+        auth: {
+          user: process.env.EMAIL_USERNAME,
+          pass: process.env.EMAIL_PASSWORD,
+        },
+        connectionTimeout: 10000, // 10s timeout
+        greetingTimeout: 10000,
+        socketTimeout: 10000,
+      });
 
     const mailOptions = {
       from: `"ChatApp" <noreply@chatapp.com>`,
