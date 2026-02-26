@@ -8,7 +8,7 @@
       }
 
       
-      let transporter = nodemailer.createTransporter({
+      let transporter = nodemailer.createTransport({
         host: "smtp.gmail.com",
         port: 587, // or 465
         secure: false, // true for 465, false for 587 (TLS)
@@ -39,10 +39,10 @@
       };
 
       let info = await transporter.sendMail(mailOptions);
-      console.log(" OTP Email sent successfully:", info.messageId);
+      console.log("✅ OTP Email sent successfully:", info.messageId);
       return { success: true, messageId: info.messageId };
     } catch (error) {
-      console.error(" Error sending OTP email:", error.message);
+      console.error("❌ Error sending OTP email:", error.message);
       throw error;
     }
   }
