@@ -24,6 +24,14 @@ const messageSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    deletedBySender: {
+      type: Boolean,
+      default: false,
+    },
+    deletedByReceiver: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

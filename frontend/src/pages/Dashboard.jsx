@@ -207,9 +207,9 @@ const Dashboard = () => {
                 <FiMoreVertical className="text-gray-700" />
               </button>
               {isAddOptionOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 border pointer-events-auto">
+                <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 pointer-events-auto border border-gray-200">
                   <button
-                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 w-full text-left"
                     onClick={() => {
                       setShowAddFriendModal(true);
                       setIsAddOptionOpen(false);
@@ -218,7 +218,7 @@ const Dashboard = () => {
                     <FiPlus /> Add Friend
                   </button>
                   <button
-                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 w-full text-left"
                     onClick={() => {
                       setIsAddOptionOpen(false);
                       navigate("/profile");
@@ -227,7 +227,7 @@ const Dashboard = () => {
                     <FiUser /> Profile
                   </button>
                   <button
-                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 w-full text-left"
                     onClick={() => {
                       setIsAddOptionOpen(false);
                       const confirmed = window.confirm("Log out now?");
@@ -295,7 +295,7 @@ const Dashboard = () => {
                         }`}
                       />
                     ) : (
-                      <div className={`w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center font-semibold text-lg transition-all duration-200 ${
+                      <div className={`w-12 h-12 rounded-full bg-blue-500 text-white flex items-center justify-center font-semibold text-lg transition-all duration-200 ${
                         selectedFriend?._id === friend._id
                           ? "ring-2 ring-green-400 ring-offset-2"
                           : ""
@@ -366,7 +366,7 @@ const Dashboard = () => {
             {userData.blockedUsers?.includes(selectedFriend._id) ? (
               <div className="flex-1 flex items-center justify-center bg-gray-50">
                 <div className="text-center">
-                  <div className="text-6xl mb-4">🚫</div>
+                  <div className="text-6xl mb-4"></div>
                   <h2 className="text-xl font-medium text-gray-900 mb-2">
                     User is Blocked
                   </h2>
@@ -391,7 +391,6 @@ const Dashboard = () => {
           /* Welcome Screen */
           <div className="flex-1 flex items-center justify-center bg-white/70 backdrop-blur">
             <div className="text-center">
-              <div className="text-5xl mb-4">💬</div>
               <h2 className="text-2xl font-semibold text-gray-900 mb-2">Welcome to Chat App</h2>
               <p className="text-gray-500 mb-4">Select a friend from the sidebar to start chatting</p>
               <button

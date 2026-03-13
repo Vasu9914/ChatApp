@@ -72,8 +72,8 @@ const getMessages = async (req, res) => {
     const messages = await messageModel
       .find({
         $or: [
-          { sender: userId, receiver: friendId },
-          { sender: friendId, receiver: userId },
+          { sender: userId, receiver: friendId, deletedBySender: false },
+          { sender: friendId, receiver: userId, deletedByReceiver: false },
         ],
       })
       .sort({ createdAt: -1 })
@@ -353,21 +353,26 @@ const deleteMessage = async (req, res) => {
     
     console.log("Deleting message with ID:", messageId);
     const io = req.app.get("io");
-    const deletedMessage = await messageModel.findByIdAndDelete(messageId);
-    if (!deletedMessage) {
+    
+    // Find the message first
+    const message = await messageModel.findById(messageId);
+    if (!message) {
       return res.status(404).json({
         success: false,
         message: "Message not found",
       });
     }
 
-    // Check if user is the sender of the message
-    if (deletedMessage.sender.toString() !== userId.toString()) {
+    // Check if user is the sender of the message BEFORE deleting
+    if (message.sender.toString() !== userId.toString()) {
       return res.status(403).json({
         success: false,
         message: "You can only delete your own messages",
       });
     }
+
+    // Now delete the message after authorization check
+    const deletedMessage = await messageModel.findByIdAndDelete(messageId);
 
     console.log("Message deleted:", deletedMessage);
     io.to(deletedMessage.receiver.toString()).emit("messageDeleted", {
@@ -390,6 +395,8 @@ const deleteMessage = async (req, res) => {
 
 const editMessage = async (req, res) => {
   const { messageId, content } = req.body || {};
+  const userId = req.user._id;
+  
   try {
     if (!messageId) {
       return res.status(400).json({
@@ -405,17 +412,29 @@ const editMessage = async (req, res) => {
       });
     }
     
-    const updatedMessage = await messageModel.findByIdAndUpdate(
-      messageId,
-      { content },
-      { new: true }
-    );
-    if (!updatedMessage) {
+    // Find the message first
+    const message = await messageModel.findById(messageId);
+    if (!message) {
       return res.status(404).json({
         success: false,
         message: "Message not found",
       });
     }
+
+    // Check if user is the sender BEFORE updating
+    if (message.sender.toString() !== userId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only edit your own messages",
+      });
+    }
+    
+    const updatedMessage = await messageModel.findByIdAndUpdate(
+      messageId,
+      { content },
+      { new: true }
+    );
+    
     res.status(200).json({
       success: true,
       updatedMessage,
@@ -476,16 +495,20 @@ const clearChat = async (req, res) => {
     console.log("Clearing chat between user:", userId, "and friend:", friendId);
     const io = req.app.get("io");
     // Delete all messages between the user and the friend
-    await messageModel.deleteMany({
-      $or: [
-        { sender: userId, receiver: friendId },
-        { sender: friendId, receiver: userId },
-      ],
-    });
-
-    // Emit to both users directly (they joined their individual user rooms)
-    io.to(userId.toString()).emit("chatCleared", { userId, friendId });
-    io.to(friendId.toString()).emit("chatCleared", { userId, friendId });
+    // await messageModel.deleteMany({
+    //   $or: [
+    //     { sender: userId, receiver: friendId },
+    //     { sender: friendId, receiver: userId },
+    //   ],
+    // });
+    await messageModel.updateMany(
+      { sender: userId, receiver: friendId },
+      { $set: { deletedBySender: true } }
+    );
+    await messageModel.updateMany(
+      { sender: friendId, receiver: userId },
+      { $set: { deletedByReceiver: true } }
+    );
       
     io.to(friendId.toString()).emit("updatelastmessage", {
     friendId: userId.toString(), // Add the sender ID as friendId

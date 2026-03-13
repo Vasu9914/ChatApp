@@ -134,6 +134,12 @@ export default function Chat({ friendId, userId, friendData, onBlockUser }) {
     const handleNewMessage = async (messageData) => {
       console.log("New message received:", messageData);
       
+      // Only add message if it's between the current user and selected friend
+      if (messageData.sender.toString() !== friendId && messageData.receiver.toString() !== friendId) {
+        console.log("Message is not for this chat, ignoring");
+        return;
+      }
+      
       // ⭐ If message is from friend and chat is open, mark as READ
       if (messageData.sender !== userId) {
         console.log(`📨 Message from friend - marking as read`);
@@ -234,7 +240,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser }) {
           <div className="flex items-center gap-3 flex-1">
             {/* Friend Avatar */}
             <div className="flex-shrink-0">
-              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-lg">
+              <div className="w-12 h-12 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold text-lg">
                 {friendData.avatar ? (
                   <img
                     src={friendData.avatar}

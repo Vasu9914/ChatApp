@@ -17,8 +17,8 @@ export default function MessageList({ messages, userId, onDelete }) {
       {messages.length === 0 ? (
         <div className="flex items-center justify-center h-full">
           <div className="text-center">
-            <p className="text-gray-400 text-lg">No messages yet</p>
-            <p className="text-gray-300 text-sm mt-2">Start a conversation... 👋</p>
+            <p className="text-gray-500 text-lg">No messages yet</p>
+            <p className="text-gray-400 text-lg mt-2">Start a conversation... </p>
           </div>
         </div>
       ) : (

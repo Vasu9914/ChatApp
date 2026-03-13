@@ -20,7 +20,7 @@ async function sendOtpEmail(toEmail, otp) {
       });
 
     const mailOptions = {
-      from: `"ChatApp" <noreply@chatapp.com>`,
+      from: `ChatApp Support <${process.env.EMAIL_USERNAME}>`,
       to: toEmail,
       subject: "Your OTP Code",
       text: `Your OTP code is ${otp}. It will expire in 10 minutes.`,
