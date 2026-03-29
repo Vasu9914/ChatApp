@@ -53,19 +53,17 @@ io.on("connection", (socket) => {
     const roomId = getRoomId(myId, friendId);
     socket.join(roomId);
     
-    // ⭐ TRACK ACTIVE CHAT: Store which friend the user is currently viewing
     socket.activeChat = friendId.toString();
     socket.userId = myId.toString();
     
     console.log(`User ${myId} joined chat room: ${roomId}`);
-    console.log(`⭐ User ${myId} is now viewing chat with ${friendId}`);
+    console.log(`User ${myId} is now viewing chat with ${friendId}`);
   });
 
   socket.on("LeaveChatRoom", ({ myId, friendId }) => {
     const roomId = getRoomId(myId, friendId);
     socket.leave(roomId);
     
-    // ⭐ CLEAR ACTIVE CHAT: User is no longer viewing this chat
     socket.activeChat = null;
     
     console.log(`User ${myId} left chat room: ${roomId}`);
@@ -74,27 +72,26 @@ io.on("connection", (socket) => {
 
   socket.on("joinRoom", async (userId) => {
     socket.join(userId);
-    socket.userId = userId.toString(); // Ensure string format for consistency
-    socket.activeChat = null; // Initialize activeChat
+    socket.userId = userId.toString(); 
+    socket.activeChat = null; 
 
-    // Stringify the object before storing in Redis
     const onlineStatus = JSON.stringify({
       isOnline: true,
       lastSeen: new Date().toISOString(),
     });
 
     await redisClient.set(`user:${userId}:online`, onlineStatus);
-    await redisClient.expire(`user:${userId}:online`, 3600); // expires after 1 hour
+    await redisClient.expire(`user:${userId}:online`, 3600); 
 
-    // Emit online status only to users who haven't blocked this user
+  
     try {
       const user = await userModel.findById(userId);
       if (user) {
         const friendIds = user.friends || [];
-        // Send status to all friends except those who blocked this user
+        
         for (let friendId of friendIds) {
           const friend = await userModel.findById(friendId);
-          // Only send if friend hasn't blocked this user
+          
           if (friend && !(friend.blockedUsers || []).includes(userId)) {
             io.to(friendId.toString()).emit("statusChanged", {
               userId: userId,
@@ -106,7 +103,6 @@ io.on("connection", (socket) => {
       }
     } catch (error) {
       console.error("Error broadcasting online status:", error);
-      // Fallback to broadcast if error
       socket.broadcast.emit("statusChanged", {
         userId: userId,
         isOnline: true,
@@ -117,11 +113,10 @@ io.on("connection", (socket) => {
     console.log(`User ${userId} joined room and marked online in Redis`);
   });
 
-  // Handle user leaving a room manually
   socket.on("leaveUserRoom", async (userId) => {
     socket.leave(userId);
 
-    // Update status to offline instead of deleting
+
     const offlineStatus = JSON.stringify({
       isOnline: false,
       lastSeen: new Date().toISOString(),
@@ -132,10 +127,10 @@ io.on("connection", (socket) => {
     console.log(`User ${userId} left room and marked offline in Redis`);
   });
 
-  // Handle disconnect
+
   socket.on("disconnect", async (reason) => {
     if (socket.userId) {
-      // Stringify the object before storing in Redis
+
       const offlineStatus = JSON.stringify({
         isOnline: false,
         lastSeen: new Date().toISOString(),
@@ -147,15 +142,15 @@ io.on("connection", (socket) => {
         `User ${socket.userId} disconnected and marked offline in Redis`
       );
 
-      // Emit offline status only to users who haven't blocked this user
+
       try {
         const user = await userModel.findById(socket.userId);
         if (user) {
           const friendIds = user.friends || [];
-          // Send status to all friends except those who blocked this user
+
           for (let friendId of friendIds) {
             const friend = await userModel.findById(friendId);
-            // Only send if friend hasn't blocked this user
+
             if (friend && !(friend.blockedUsers || []).includes(socket.userId)) {
               io.to(friendId.toString()).emit("statusChanged", {
                 userId: socket.userId,
@@ -175,7 +170,6 @@ io.on("connection", (socket) => {
         });
       }
     }
-    // Only log disconnects in development to reduce noise
     if (process.env.NODE_ENV !== 'production') {
       console.log("Client disconnected:", socket.id, "Reason:", reason);
     }

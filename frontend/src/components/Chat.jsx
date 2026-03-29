@@ -7,7 +7,7 @@ import { toast } from "react-toastify";
 import API from "../api/index.js";
 import { UserContext } from "../contexts/UserContext.jsx";
 
-export default function Chat({ friendId, userId, friendData, onBlockUser }) {
+export default function Chat({ friendId, userId, friendData, onBlockUser, onBack }) {
   const { setFriendData, setUserData } = useContext(UserContext);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -238,6 +238,16 @@ export default function Chat({ friendId, userId, friendData, onBlockUser }) {
       <div className="bg-white border-b border-gray-200 px-4 py-3 shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 flex-1">
+            {/* Mobile Back Button */}
+            <button 
+              onClick={onBack}
+              className="md:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-full transition-colors flex-shrink-0"
+              aria-label="Back to friends list"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+            </button>
             {/* Friend Avatar */}
             <div className="flex-shrink-0">
               <div className="w-12 h-12 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold text-lg">

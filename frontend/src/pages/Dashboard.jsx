@@ -149,7 +149,7 @@ const Dashboard = () => {
   return (
     <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200" onClick={() => isAddOptionOpen && setIsAddOptionOpen(false)}>
       {/* Sidebar - Friends List */}
-      <div className="w-80 bg-white/90 backdrop-blur border-r border-gray-200 flex flex-col shadow-sm">
+      <div className={`bg-white/90 backdrop-blur border-r border-gray-200 flex-col shadow-sm ${selectedFriend ? 'hidden md:flex md:w-80' : 'flex w-full md:w-80'}`}>
         {/* Tabs for Friends / Blocked Friends */}
         <div className="flex flex-row border-b border-gray-200">
           <button
@@ -359,7 +359,7 @@ const Dashboard = () => {
       </div>
 
       {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col h-full">
+      <div className={`flex-1 flex-col h-full w-full ${!selectedFriend ? 'hidden md:flex' : 'flex'}`}>
         {selectedFriend ? (
           <div className="flex-1 flex flex-col h-full">
             
@@ -384,6 +384,7 @@ const Dashboard = () => {
                 userId={userData?._id}
                 friendData={selectedFriend}
                 onBlockUser={() => setSelectedFriend(null)}
+                onBack={() => setSelectedFriend(null)}
               />
             )}
           </div>
