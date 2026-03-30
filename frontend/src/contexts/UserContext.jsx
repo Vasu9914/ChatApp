@@ -14,6 +14,16 @@ const UserContextProvider = ({ children }) => {
   const [friendData, setFriendData] = useState([]);
   const { token, setToken, navigate } = useContext(GlobalContext);
 
+  const logoutWithMessage = (message, type = "error") => {
+    setUserData(null);
+    setFriendData([]);
+    setToken(null);
+    toast[type](message || "You have been logged out");
+    setTimeout(() => {
+      navigate("/login");
+    }, 300);
+  };
+
   // Fetch user data
   const getUserData = async () => {
     try {
@@ -23,10 +33,7 @@ const UserContextProvider = ({ children }) => {
         console.log("User data fetched:", response);
         setUserData(response.user);
         setFriendData(response.user.friends);
-        // Fetch last messages after setting friends
         getFriendLastMessage();
-      } else {
-        toast.error(response.message || "Failed to fetch user data");
       }
     } catch (error) {
       console.error("Error fetching user data:", error);
@@ -124,10 +131,12 @@ const UserContextProvider = ({ children }) => {
     socket.on("passwordReset", (data) => {
       console.log("passwordReset event received:", data);
       const { message } = data;
-      setUserData(null);
-      setToken(null);
-      navigate("/login");
-      toast.success(message);
+      logoutWithMessage(message || "Password reset successful. Please log in again.", "success");
+    });
+
+    socket.on("forceLogout", (data) => {
+      const { message } = data || {};
+      logoutWithMessage(message || "Your session is no longer valid. Please log in again.", "error");
     });
 
     socket.on("updatelastmessage",(data)=>{
@@ -277,6 +286,7 @@ const UserContextProvider = ({ children }) => {
       socket.off("friendRequestAccepted");
       socket.emit("leaveUserRoom", userData?._id);
       socket.off("passwordReset");
+      socket.off("forceLogout");
       socket.off("updatelastmessage");
       socket.off("friendRequestRejected");
       socket.off("friendRequestReceived");

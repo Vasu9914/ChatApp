@@ -5,8 +5,9 @@ import { redisClient } from "../config/redisClient.js";
 import mongoose from "mongoose";
 import { validateEmail, validateName } from "../utils/validation.js";
 import { getIO } from "../config/socket.js";
+import asyncHandler from "../utils/asyncHandler.js";
 // sign up
-const   SignUp = async (req, res) => {
+const SignUp = asyncHandler(async (req, res) => {
   const { name, email, password, status } = req.body || {};
   
   if (!name || !email || !password) {
@@ -61,7 +62,7 @@ const   SignUp = async (req, res) => {
       {
         id: newUser._id,
         email: newUser.email,
-        tokenVersion: 1
+        tokenVersion: newUser.tokenVersion ?? 1,
       },
       process.env.JWT_SECRET
     );
@@ -79,10 +80,10 @@ const   SignUp = async (req, res) => {
       message: "Internal server error",
     });
   }
-};
+});
 
 // login
-const Login = async (req, res) => {
+const Login = asyncHandler(async (req, res) => {
   const { email, password } = req.body || {};
   
   if (!email || !password) {
@@ -115,8 +116,8 @@ const Login = async (req, res) => {
     await userModel.updateOne(
       { _id: user._id },
       {
-        isOnline: true, lastSeen: Date.now(),
-        tokenVersion: 1
+        isOnline: true,
+        lastSeen: Date.now(),
       }
     );
 
@@ -131,7 +132,7 @@ const Login = async (req, res) => {
       {
         id: user._id,
         email: user.email,
-        tokenVersion: 1
+        tokenVersion: user.tokenVersion ?? 1,
       },
       process.env.JWT_SECRET
     );
@@ -149,9 +150,9 @@ const Login = async (req, res) => {
       message: "Internal server error",
     });
   }
-};
+});
 
-const getFriends = async (req, res) => {
+const getFriends = asyncHandler(async (req, res) => {
   const userId = req.user._id;
 
   try {
@@ -183,9 +184,9 @@ const getFriends = async (req, res) => {
       message: "Internal server error",
     });
   }
-};
+});
 
-const AddFriend = async (req, res) => {
+const AddFriend = asyncHandler(async (req, res) => {
   const io = req.app.get("io");
   try {
     const { email } = req.body || {};
@@ -307,9 +308,9 @@ const AddFriend = async (req, res) => {
       message: "Internal server error",
     });
   }
-};
+});
 
-const getUserData = async (req, res) => {
+const getUserData = asyncHandler(async (req, res) => {
   const userId = req.user._id; 
 
   try {
@@ -345,9 +346,9 @@ const user = await userModel
       message: "Internal server error",
     });
   }
-};
+});
 
-const changeOnlineStatus = async (req, res) => {
+const changeOnlineStatus = asyncHandler(async (req, res) => {
   const io = req.app.get("io");
   const userId = req.user._id; // Get user ID from authenticated request
   const { isOnline } = req.body || {};
@@ -391,9 +392,9 @@ const changeOnlineStatus = async (req, res) => {
       message: "Internal server error",
     });
   }
-};
+});
 
-const getOnlineStatus = async (req, res) => {
+const getOnlineStatus = asyncHandler(async (req, res) => {
   try {
     console.log("getOnlineStatus request received:", req.body);
     const friendId = req.body?.friendId;
@@ -439,10 +440,10 @@ const getOnlineStatus = async (req, res) => {
       message: "Failed to fetch online status",
     });
   }
-};
+});
 
 // delete friend
-const deleteFriend = async (req, res) => {
+const deleteFriend = asyncHandler(async (req, res) => {
   const userId = req.user._id;
   const io = req.app.get("io");
   try {
@@ -511,9 +512,9 @@ const deleteFriend = async (req, res) => {
       message: "Internal server error",
     });
   }
-};
+});
 
-const UpdateProfile = async (req, res) => {
+const UpdateProfile = asyncHandler(async (req, res) => {
   try {
     const userId = req.user._id; 
     const { name, email, status } = req.body || {};
@@ -567,8 +568,8 @@ const UpdateProfile = async (req, res) => {
       message: "Internal server error",
     });
   }
-};
-const blockUser = async (req, res) => {
+});
+const blockUser = asyncHandler(async (req, res) => {
   try {
     const userId = req.user._id;
     const { friendId } = req.body || {};
@@ -650,9 +651,9 @@ const blockUser = async (req, res) => {
       message: "Failed to block user",
     });
   }
-};
+});
 
-const unblockUser = async (req, res) => {
+const unblockUser = asyncHandler(async (req, res) => {
   try {
     const userId = req.user._id;
     const { friendId } = req.body || {};
@@ -732,9 +733,9 @@ const unblockUser = async (req, res) => {
       message: "Failed to unblock user",
     });
   }
-};
+});
 
-const getBlockedUsers = async (req, res) => {
+const getBlockedUsers = asyncHandler(async (req, res) => {
   try {
     const userId = req.user._id;
     const user = await userModel.findById(userId);
@@ -761,9 +762,9 @@ const getBlockedUsers = async (req, res) => {
       message: "Failed to fetch blocked users",
     });
   }
-};
+});
 
-const acceptRequest = async (req, res) => {
+const acceptRequest = asyncHandler(async (req, res) => {
 
   try {
     const { friendId } = req.body || {};
@@ -909,11 +910,11 @@ const acceptRequest = async (req, res) => {
   }
 
 
-};
+});
 
 
 
-const rejectRequest = async (req, res) => {
+const rejectRequest = asyncHandler(async (req, res) => {
 
   try {
     const { friendId } = req.body || {};
@@ -1016,10 +1017,10 @@ const rejectRequest = async (req, res) => {
       message: "Internal server error",
     });
   } 
-};
+}); 
 
 
-const getAllRequests = async (req, res) => {
+const getAllRequests = asyncHandler(async (req, res) => {
 
   try {
     const userId = req.user._id;
@@ -1044,7 +1045,7 @@ const getAllRequests = async (req, res) => {
       message: "Failed to fetch friend requests",
     });
   }
-};
+});
 
 export {
   SignUp,
@@ -1061,5 +1062,5 @@ export {
   getBlockedUsers,
   acceptRequest,
   rejectRequest,
-  getAllRequests
+  getAllRequests,
 };

@@ -9,10 +9,12 @@ const ForgotPassword = () => {
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isValidEmail, setIsValidEmail] = useState(true);
+  const [formError, setFormError] = useState("");
 
   const handleEmailChange = (e) => {
     setEmail(e.target.value);
     setIsValidEmail(true);
+    setFormError("");
   };
 
   const handleSubmit = async (e) => {
@@ -21,6 +23,7 @@ const ForgotPassword = () => {
     console.log("enter email " , email);
     if (!email.trim()) {
       setIsValidEmail(false);
+      setFormError("Please enter your email address");
       toast.error("Please enter your email address");
       return;
     }
@@ -28,9 +31,11 @@ const ForgotPassword = () => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       setIsValidEmail(false);
+      setFormError("Please enter a valid email address");
       toast.error("Please enter a valid email address");
       return;
     }
+    setFormError("");
     setIsLoading(true);
     try {
       const responce = await axios.post(`${backendUrl}/api/otp/forgot-password`, {
@@ -47,7 +52,10 @@ const ForgotPassword = () => {
       } 
     } catch (error) {
       console.error("Error sending OTP:", error);
-      setIsValidEmail(false);
+      setFormError(
+        error?.response?.data?.message ||
+          "Failed to send OTP. Please try again."
+      );
     } finally {
       setIsLoading(false);
     }
@@ -87,9 +95,9 @@ const ForgotPassword = () => {
                 }`}
                 disabled={isLoading}
               />
-              {!isValidEmail && (
+              {(!isValidEmail || formError) && (
                 <p className="text-sm text-red-600 mt-1">
-                  Please enter a valid email address
+                  {formError || "Please enter a valid email address"}
                 </p>
               )}
             </div>

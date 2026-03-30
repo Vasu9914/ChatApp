@@ -3,7 +3,7 @@ import { toast } from "react-toastify";
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_BACKEND_URL || "http://localhost:5000",
 });
-
+const isAuthError = false;
 // Attach token automatically
 axiosInstance.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
@@ -13,43 +13,47 @@ axiosInstance.interceptors.request.use((config) => {
   return config;
 });
 
-// Global error handler
+let isRedirecting = false;
+let isNetworkError = false;
 axiosInstance.interceptors.response.use(
-  (response) =>{
-    const url = response.config.url;
-    console.log("Response URL:", url);
-    // Show success toast for specific endpoints
-    
-     if(response.data && response.data.success ){
-      toast.success(response.data.message );
-     }
-
+  (response) => {
+    if (response.data?.success) {
+      toast.success(response.data.message);
+    }
     return response;
   },
   (error) => {
     const status = error.response?.status;
-    const data = error.response?.data?.message;
-    console.log("Status:", status);
-    console.log("Error Data:", data);
-    // If token expired → redirect to login
-     if(data){
-        toast.error(data);
-        return Promise.reject(error);
-     }
-    if (error.response?.status === 401) {
-        toast.error("Session expired. Please log in again.");
-    }else if(error.response?.status === 403){
-        toast.error("You don't have permission to perform this action.");
-    }else if(error.response?.status === 404){
-        toast.error("Resource not found.");
-    }else if(error.response?.status >= 500){
-        toast.error("Server error. Please try again later.");
-    }else{
-        toast.error("An unexpected error occurred.");
-    }
+    const message = error.response?.data?.message;
 
+    if (status === 401) {
+      if (!isRedirecting) {
+        isRedirecting = true;
+
+        toast.error(message || "Session expired. Please log in again.");
+
+        localStorage.removeItem("token");
+
+        setTimeout(() => {
+          window.location.href = "/login";
+        }, 1500);
+      }
+
+      return Promise.reject(error);
+    }
+    if(error.message === "Network Error"){
+      if (!isNetworkError) {
+        isNetworkError = true;
+        toast.error("Network error. Please check your connection.");
+        setTimeout(() => {
+          isNetworkError = false;
+        }, 3000);
+      }
+      return Promise.reject(error);
+    }
+    
+    toast.error(message || "Something went wrong");
     return Promise.reject(error);
   }
 );
-
 export default axiosInstance;

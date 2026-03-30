@@ -45,6 +45,18 @@ app.get("/", (req, res) => {
   res.json({ message: "Chat App Backend API" });
 });
 
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err);
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  return res.status(500).json({
+    success: false,
+    message: err.message || "Internal server error",
+  });
+});
+
 io.on("connection", (socket) => {
   console.log("New client connected:", socket.id);
 

@@ -25,6 +25,18 @@ const Dashboard = () => {
   const [allFriendData, setAllFriendData] = useState(friendData);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("friends");
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const handleLogout = () => {
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmLogout = () => {
+    toast.info("Logged out successfully");
+    setShowLogoutConfirm(false);
+    setToken(null);
+    navigate("/login");
+  };
 
    const markAsRead = async (friendId) => {
     try {
@@ -207,7 +219,7 @@ const Dashboard = () => {
                 <FiMoreVertical className="text-gray-700" />
               </button>
               {isAddOptionOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 pointer-events-auto border border-gray-200">
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 pointer-events-auto border border-gray-200">
                   <button
                     className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 w-full text-left"
                     onClick={() => {
@@ -230,11 +242,7 @@ const Dashboard = () => {
                     className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 w-full text-left"
                     onClick={() => {
                       setIsAddOptionOpen(false);
-                      const confirmed = window.confirm("Log out now?");
-                      if (confirmed) {
-                        setToken(null);
-                        navigate("/login");
-                      }
+                      handleLogout();
                     }}
                   >
                     <FiLogOut /> Logout
@@ -356,6 +364,15 @@ const Dashboard = () => {
             <FriendRequests />
           ) : null}
         </div>
+
+        <div className="p-3 border-t border-gray-200 bg-white">
+          <button
+            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600"
+            onClick={handleLogout}
+          >
+            <FiLogOut /> Logout
+          </button>
+        </div>
       </div>
 
       {/* Main Chat Area */}
@@ -410,6 +427,29 @@ const Dashboard = () => {
         isOpen={showAddFriendModal}
         onClose={() => setShowAddFriendModal(false)}
       />
+
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl">
+            <h3 className="text-lg font-semibold text-gray-900">Confirm Logout</h3>
+            <p className="mt-2 text-sm text-gray-600">Are you sure you want to log out?</p>
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100"
+                onClick={() => setShowLogoutConfirm(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600"
+                onClick={confirmLogout}
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Click outside to close friend menu */}
       {/* Click outside overlays to close open menus */}
