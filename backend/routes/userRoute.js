@@ -14,7 +14,8 @@ import {
   unblockUser,
   acceptRequest,
   rejectRequest,
-  getAllRequests
+  getAllRequests,
+  getUserList
 } from "../controllers/UserController.js";
 import { userAuth } from "../middleware/userAuth.js";
 import upload from "../middleware/multer.js";
@@ -25,6 +26,7 @@ userRouter.post("/signup", SignUp);
 userRouter.post("/login", Login);
 userRouter.get("/getFriends", userAuth, getFriends);
 userRouter.get("/getUserData", userAuth, getUserData);
+userRouter.get("/userList", userAuth, getUserList);
 userRouter.post("/getOnlineStatus", userAuth, getOnlineStatus);
 userRouter.post("/addFriend", userAuth, AddFriend);
 userRouter.post("/changeOnlineStatus", userAuth, changeOnlineStatus);
@@ -43,5 +45,6 @@ userRouter.post("/blockUser", userAuth, blockUser);
 userRouter.post("/unblockUser", userAuth, unblockUser);
 userRouter.post("/acceptRequest", userAuth, acceptRequest);
 userRouter.post("/rejectRequest", userAuth, rejectRequest);
+
 
 export default userRouter;

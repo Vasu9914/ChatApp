@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../api/index.js"
 
@@ -6,6 +6,8 @@ const AddFriend = () => {
   const [email, setEmail] = useState("");
   const [isValidEmail, setIsValidEmail] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
+  const [isSuggestionsLoading, setIsSuggestionsLoading] = useState(false);
   const navigate = useNavigate();
 
   // Email validation function
@@ -20,6 +22,37 @@ const AddFriend = () => {
     setIsValidEmail(validateEmail(newEmail) || newEmail === "");
   };
 
+  useEffect(() => {
+    const query = email.trim();
+
+    if (query.length < 2 || validateEmail(query)) {
+      setSuggestions([]);
+      setIsSuggestionsLoading(false);
+      return;
+    }
+
+    const debounceId = setTimeout(async () => {
+      try {
+        setIsSuggestionsLoading(true);
+        const users = await API.user.getUserList({ email: query });
+        setSuggestions(users || []);
+      } catch (error) {
+        console.error("Error fetching user suggestions:", error);
+        setSuggestions([]);
+      } finally {
+        setIsSuggestionsLoading(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(debounceId);
+  }, [email]);
+
+  const handleSuggestionSelect = (selectedEmail) => {
+    setEmail(selectedEmail);
+    setIsValidEmail(true);
+    setSuggestions([]);
+  };
+
   const handleSubmit =async (e) => {
     e.preventDefault();
 
@@ -31,6 +64,7 @@ const AddFriend = () => {
     try{
       const response = await API.friend.addFriend(email);
       console.log("Add friend response:", response);
+      setSuggestions([]);
       navigate("/");
     }catch(error) {
       console.error("Error adding friend:", error);
@@ -120,15 +154,33 @@ const AddFriend = () => {
                   Please enter a valid email address
                 </p>
               )}
+              {isSuggestionsLoading && email.trim().length >= 2 && !validateEmail(email.trim()) && (
+                <p className="mt-2 text-xs text-gray-500">Searching users...</p>
+              )}
+              {!isSuggestionsLoading && suggestions.length > 0 && (
+                <div className="mt-2 border border-gray-200 rounded-md bg-white max-h-56 overflow-y-auto">
+                  {suggestions.map((user) => (
+                    <button
+                      key={user._id}
+                      type="button"
+                      onClick={() => handleSuggestionSelect(user.email)}
+                      className="w-full text-left px-3 py-2 hover:bg-gray-50 border-b border-gray-100 last:border-b-0"
+                    >
+                      <p className="text-sm font-medium text-gray-800">{user.name}</p>
+                      <p className="text-xs text-gray-500">{user.email}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>
               <button
                 type="submit"
-                disabled={isLoading || !email.trim() || !isValidEmail}
+                disabled={loading || !email.trim() || !isValidEmail}
                 className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors duration-200"
               >
-                {isLoading ? (
+                {loading ? (
                   <>
                     <svg
                       className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"

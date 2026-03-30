@@ -6,6 +6,7 @@ export const API_ENDPOINTS = {
     SIGNUP: "/api/user/signup",
     LOGIN: "/api/user/login",
     GET_USER_DATA: "/api/user/getUserData",
+    USER_LIST: "/api/user/userList",
     UPDATE_PROFILE: "/api/user/updateprofile",
     GET_FRIENDS: "/api/user/getFriends",
     ADD_FRIEND: "/api/user/addFriend",

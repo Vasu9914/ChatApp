@@ -1047,6 +1047,40 @@ const getAllRequests = asyncHandler(async (req, res) => {
   }
 });
 
+const getUserList = asyncHandler(async (req, res) => {
+  const { email } = req.query || {};
+
+  if (!email || email.trim().length < 2) {
+    return res.status(400).json({
+      success: false,
+      message: "Search must be at least 2 characters"
+    });
+  }
+
+  try {
+    const users = await userModel.find({
+      $or: [
+        { email: { $regex: email, $options: 'i' } },
+        { name: { $regex: email, $options: 'i' } }
+      ]
+    })
+    .select('name email avatar status')
+    .limit(10);
+
+    return res.status(200).json({
+      success: true,
+      users
+    });
+
+  } catch (error) {
+    console.error("Error fetching user list:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch user list",
+    });
+  }
+});
+
 export {
   SignUp,
   Login,
@@ -1063,4 +1097,5 @@ export {
   acceptRequest,
   rejectRequest,
   getAllRequests,
+  getUserList
 };

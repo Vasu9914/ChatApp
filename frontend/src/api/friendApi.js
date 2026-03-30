@@ -1,4 +1,5 @@
 import axiosInstance from "./axiosInstance";
+import { API_ENDPOINTS } from "../utils/constants";
 
 
 
@@ -47,6 +48,20 @@ export const getAllRequests = async () => {
   return res.data || [];
 }
 
+export const getUserList = async ({ email } = {}) => {
+  const query = (email || "").trim();
+
+  if (query.length < 2) {
+    return [];
+  }
+
+  const res = await axiosInstance.get(API_ENDPOINTS.USER.USER_LIST, {
+    params: { email: query },
+  });
+
+  return res.data?.users || [];
+};
+
 
 export const friendAPI = {
   getFriends,
@@ -57,4 +72,5 @@ export const friendAPI = {
   getOnlineStatus,
   FriendRequestResponse,
   getAllRequests,
+  getUserList,
 };
