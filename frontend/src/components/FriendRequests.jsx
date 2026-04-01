@@ -1,5 +1,5 @@
-import { useContext, useEffect, useState } from "react";
-import { FriendRequestResponse, getAllRequests } from "../api/friendApi.js";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { FriendRequestResponse } from "../api/friendApi.js";
 import API from "../api/index.js";
 import { UserContext } from "../contexts/UserContext.jsx";
 import socket from "../services/socket.js";
@@ -10,34 +10,57 @@ const FriendRequests = () => {
     pendingRequests: [],
     sentRequests: []
   });
+  const [rawRequestsData, setRawRequestsData] = useState({
+    pendingRequests: [],
+    sentRequests: []
+  });
   const [isLoadingRequests, setIsLoadingRequests] = useState(false);
 
-  const fetchRequests = async () => {
+  const blockedUserIds = useMemo(
+    () => (userData?.blockedUsers?.map((u) => u._id || u) || []),
+    [userData?.blockedUsers]
+  );
+
+  const applyBlockedFilter = useCallback(
+    (data) => {
+      const filteredPending = (data.pendingRequests || []).filter(
+        (req) => !blockedUserIds.includes(req._id)
+      );
+      const filteredSent = (data.sentRequests || []).filter(
+        (req) => !blockedUserIds.includes(req._id)
+      );
+
+      setRequestsData({
+        pendingRequests: filteredPending,
+        sentRequests: filteredSent,
+      });
+    },
+    [blockedUserIds]
+  );
+
+  const fetchRequests = useCallback(async () => {
     try {
       setIsLoadingRequests(true);
       const response = await API.friend.getAllRequests();
       console.log("Fetched requests:", response);
-      
-      // Filter out blocked users from pending and sent requests
-      const blockedUserIds = userData?.blockedUsers?.map(u => u._id || u) || [];
-      const filteredPending = (response.pendingRequests || []).filter(
-        req => !blockedUserIds.includes(req._id)
-      );
-      const filteredSent = (response.sentRequests || []).filter(
-        req => !blockedUserIds.includes(req._id)
-      );
-      
-      setRequestsData({
-        pendingRequests: filteredPending,
-        sentRequests: filteredSent
-      });
+
+      const latestData = {
+        pendingRequests: response.pendingRequests || [],
+        sentRequests: response.sentRequests || [],
+      };
+
+      setRawRequestsData(latestData);
     } catch (error) {
       console.error("Error fetching requests:", error);
-    
     } finally {
       setIsLoadingRequests(false);
     }
-  };
+  }, []);
+
+  // Re-apply local filtering when blocked users change without refetching from API.
+  useEffect(() => {
+    applyBlockedFilter(rawRequestsData);
+  }, [rawRequestsData, applyBlockedFilter]);
 
   useEffect(() => {
     fetchRequests();
@@ -75,7 +98,7 @@ const FriendRequests = () => {
       socket.off("friendRequestAccepted", handleFriendRequestAccepted);
       socket.off("friendRequestRejected", handleFriendRequestRejected);
     };
-  }, [userData?.blockedUsers]);
+  }, [fetchRequests]);
 
   const FriendRequestResponseCall = async (friendId, action) => {
     try {

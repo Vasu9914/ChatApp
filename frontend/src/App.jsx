@@ -1,11 +1,11 @@
-import { Route, Routes } from "react-router-dom"; // ✅ Added Route import
+import { Route, Routes } from "react-router-dom"; 
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import ForgotPassword from "./pages/ForgotPassword.jsx";
 import Login from "./pages/Login";
-import Profile from "./pages/Profile.jsx"; // ✅ Importing Profile component
+import Profile from "./pages/Profile.jsx"; 
 import ResetPassword from "./pages/ResetPassword.jsx";
 import Signup from "./pages/Signup.jsx";
 import VerifyOTP from "./pages/VerifyOTP.jsx";

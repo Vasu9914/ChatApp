@@ -10,7 +10,7 @@ import { GlobalContext } from "../contexts/GlobalContext.jsx";
 import { UserContext } from "../contexts/UserContext.jsx";
 import socket from "../services/socket.js";
 const Dashboard = () => {
-  const { friendData, userData, isLoadingFriends, setUserData, resetUnreadCount,setFriendData } =
+  const { friendData, userData, isLoadingFriends, isDataLoading, setUserData, resetUnreadCount,setFriendData } =
     useContext(UserContext);
   const { setToken } = useContext(GlobalContext);
 
@@ -26,6 +26,7 @@ const Dashboard = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("friends");
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [deletingFriendId, setDeletingFriendId] = useState(null);
 
   const handleLogout = () => {
     setShowLogoutConfirm(true);
@@ -52,18 +53,51 @@ const Dashboard = () => {
   };
 
   const handleDeleteFriend = async (friendId) => {
+    if (!friendId || deletingFriendId === friendId) return;
+
+    const matchesFriendId = (value) => {
+      if (!value) return false;
+      if (typeof value === "string") return value === friendId;
+      return value._id === friendId;
+    };
+
+    const previousFriendData = friendData;
+    const previousUserFriends = userData?.friends || [];
+
     try {
-      const response = await API.friend.deleteFriend(friendId);
-      console.log("Delete friend response:", response);
+      setDeletingFriendId(friendId);
+
+      // Optimistic update to keep UI responsive.
+      setFriendData((prev) => prev.filter((friend) => friend?._id !== friendId));
       setUserData((prev) => ({
         ...prev,
-        friends: prev.friends.filter((id) => id !== friendId),
+        friends: (prev?.friends || []).filter((friend) => !matchesFriendId(friend)),
       }));
+
+      const response = await API.friend.deleteFriend(friendId);
+
+      if (!response?.success) {
+        throw new Error(response?.message || "Failed to delete friend");
+      }
+
+      console.log("Delete friend response:", response);
+      if (response.user) {
+        setUserData(response.user);
+      }
+
       setSelectedFriend(null);
       toast.success("Friend deleted successfully!");
     } catch (error) {
+      // Rollback optimistic update when API call fails.
+      setFriendData(previousFriendData);
+      setUserData((prev) => ({
+        ...prev,
+        friends: previousUserFriends,
+      }));
+
       console.error("Error deleting friend:", error);
-      
+    } finally {
+      setDeletingFriendId(null);
     }
   };
 
@@ -130,7 +164,7 @@ const Dashboard = () => {
     }
   };
 
-  if (!userData) {
+  if (isDataLoading && !userData) {
     return (
       <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200">
         <div className="flex-1 flex items-center justify-center">
@@ -140,6 +174,19 @@ const Dashboard = () => {
               Loading Chat...
             </h2>
             <p className="text-gray-500">Please wait while we load your data</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!userData) {
+    return (
+      <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200">
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <h2 className="text-xl font-semibold text-gray-700 mb-2">Unable to load chat</h2>
+            <p className="text-gray-500">Please login again to continue.</p>
           </div>
         </div>
       </div>

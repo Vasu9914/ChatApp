@@ -32,8 +32,9 @@ const UserContextProvider = ({ children }) => {
       if (response.success) {
         console.log("User data fetched:", response);
         setUserData(response.user);
-        setFriendData(response.user.friends);
-        getFriendLastMessage();
+        const friends = response.user.friends || [];
+        setFriendData(friends);
+        await getFriendLastMessage(friends);
       }
     } catch (error) {
       console.error("Error fetching user data:", error);
@@ -42,15 +43,16 @@ const UserContextProvider = ({ children }) => {
     }
   };
 
-  const getFriendLastMessage = async () => {
-    setIsDataLoading(true);
+  const getFriendLastMessage = async (friends = []) => {
     try {
       const response = await getLastMessage();
       if (response.success) {
         console.log("Last message fetched:", response);
 
-        setFriendData((prevFriends) =>
-          prevFriends.map((friend) => {
+        const sourceFriends = friends.length > 0 ? friends : friendData;
+
+        setFriendData(
+          sourceFriends.map((friend) => {
             if (response.lastMessages && response.lastMessages[friend._id]) {
               return {
                 ...friend,
@@ -71,8 +73,6 @@ const UserContextProvider = ({ children }) => {
     } catch (error) {
       console.error("Error fetching last message:", error);
       return null;
-    } finally {
-      setIsDataLoading(false);
     }
   };
 
@@ -300,6 +300,7 @@ const UserContextProvider = ({ children }) => {
     friendData,
     setFriendData,
     isDataLoading,
+    isLoadingFriends: isDataLoading,
     resetUnreadCount, // Add this function to context
   };
 
