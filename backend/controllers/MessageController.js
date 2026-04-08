@@ -241,8 +241,16 @@ const sendMessage = async (req, res) => {
       console.log(`⏭️ Skipped increment - receiver is viewing the chat`);
     }
 
-    const lastMessageKey = `user:${receiverId}:lastMessageFrom:${senderId}`;
-    await redisClient.hSet(lastMessageKey, {
+    const receiverLastMessageKey = `user:${receiverId}:lastMessageFrom:${senderId}`;
+    await redisClient.hSet(receiverLastMessageKey, {
+      content: content || "",
+      image: imageUrl || "",
+      timestamp: new Date().toISOString(),
+    });
+
+    // Persist for sender as well so chat list survives refresh for both users.
+    const senderLastMessageKey = `user:${senderId}:lastMessageFrom:${receiverId}`;
+    await redisClient.hSet(senderLastMessageKey, {
       content: content || "",
       image: imageUrl || "",
       timestamp: new Date().toISOString(),
@@ -554,15 +562,22 @@ const clearChat = async (req, res) => {
 const getLastMessage = async (req, res) => {
   try {
     const userId = req.user._id;
+    const user = await userModel.findById(userId).select("friends").lean();
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
 
-    console.log("Fetching all unread counts from Redis");
+    console.log("Fetching all unread counts and last messages from Redis");
     const unreadCountKey = `user:${userId}:unreadCounts`;
 
-    // Get the hash object with all counts
     const allCounts = await redisClient.hGetAll(unreadCountKey);
 
     const allLastMessages = {};
-    for (const friendId of Object.keys(allCounts)) {
+    for (const friendObjectId of user.friends || []) {
+      const friendId = friendObjectId.toString();
       const lastMessageKey = `user:${userId}:lastMessageFrom:${friendId}`;
       const lastMessage = await redisClient.hGetAll(lastMessageKey);
       if (lastMessage && Object.keys(lastMessage).length > 0) {
