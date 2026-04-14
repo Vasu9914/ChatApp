@@ -113,7 +113,7 @@ const Login = () => {
           <div className="space-y-3 mt-6">
             <Link
               to="/forgot-password"
-              className={`block w-full text-center px-4 py-2 border border-gray-300 rounded-lg text-gray-700 font-medium hover:${bgcolor} transition-all duration-200`}
+              className={`block w-full text-center px-4 py-2 border border-gray-300 rounded-lg text-gray-700 font-medium transition-all duration-200`}
             >
               Forgot Password?
             </Link>

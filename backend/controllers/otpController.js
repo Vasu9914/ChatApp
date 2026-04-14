@@ -3,6 +3,7 @@ import OTP from "../models/otpModel.js";
 import { sendOtpEmail } from "../services/emailService.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { SOCKET_EVENTS } from "../constants/socketEvents.js";
+import jwt from "jsonwebtoken";
 
 const storeOTP = asyncHandler(async (req, res) => {
   const { email } = req.body;
@@ -44,19 +45,54 @@ const verifyOTP = asyncHandler(async (req, res) => {
   }
 
   // OTP is valid
-  return res.json({ success: true, message: "OTP verified successfully" });
+  await OTP.deleteMany({ email });
+
+  const resetToken = jwt.sign(
+    {
+      email,
+      purpose: "password-reset",
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: "10m" }
+  );
+
+  return res.json({
+    success: true,
+    message: "OTP verified successfully",
+    resetToken,
+  });
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
   const io = req.app.get("io");
-  const { email, newPassword } = req.body;
+  const { resetToken, newPassword } = req.body;
 
-  if (!email || !newPassword) {
+  if (!resetToken || !newPassword) {
     return res.status(400).json({
       success: false,
-      message: "Email and new password are required",
+      message: "Reset token and new password are required",
     });
   }
+
+  let tokenPayload;
+
+  try {
+    tokenPayload = jwt.verify(resetToken, process.env.JWT_SECRET);
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      message: "Reset session expired. Please verify your OTP again.",
+    });
+  }
+
+  if (tokenPayload?.purpose !== "password-reset" || !tokenPayload?.email) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid reset session. Please verify your OTP again.",
+    });
+  }
+
+  const email = tokenPayload.email;
 
   const user = await userModel.findOne({ email });
 

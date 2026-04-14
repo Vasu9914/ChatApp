@@ -5,6 +5,59 @@ import { UserContext } from "../contexts/UserContext.jsx";
 import socket from "../services/socket.js";
 import { SOCKET_EVENTS } from "../utils/constants.js";
 
+const requestsCache = new Map();
+const REQUESTS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+const getRequestsCacheKey = (userId) => `friend-requests:${userId}`;
+
+const loadCachedRequests = (cacheKey) => {
+  if (!cacheKey) return null;
+
+  const memoryEntry = requestsCache.get(cacheKey);
+  if (memoryEntry && Date.now() - memoryEntry.updatedAt < REQUESTS_CACHE_TTL_MS) {
+    return memoryEntry.data;
+  }
+
+  try {
+    const serialized = sessionStorage.getItem(cacheKey);
+    if (!serialized) return null;
+
+    const parsed = JSON.parse(serialized);
+    if (!parsed || !parsed.updatedAt || !parsed.data) {
+      sessionStorage.removeItem(cacheKey);
+      return null;
+    }
+
+    if (Date.now() - parsed.updatedAt >= REQUESTS_CACHE_TTL_MS) {
+      sessionStorage.removeItem(cacheKey);
+      return null;
+    }
+
+    requestsCache.set(cacheKey, parsed);
+    return parsed.data;
+  } catch {
+    sessionStorage.removeItem(cacheKey);
+    return null;
+  }
+};
+
+const saveCachedRequests = (cacheKey, data) => {
+  if (!cacheKey) return;
+
+  const entry = {
+    data,
+    updatedAt: Date.now(),
+  };
+
+  requestsCache.set(cacheKey, entry);
+
+  try {
+    sessionStorage.setItem(cacheKey, JSON.stringify(entry));
+  } catch {
+    // Ignore quota errors and keep in-memory cache.
+  }
+};
+
 const FriendRequests = () => {
   const { setUserData, setFriendData, userData } = useContext(UserContext);
   const [requestsData, setRequestsData] = useState({
@@ -16,6 +69,7 @@ const FriendRequests = () => {
     sentRequests: []
   });
   const [isLoadingRequests, setIsLoadingRequests] = useState(false);
+  const cacheKey = userData?._id ? getRequestsCacheKey(userData._id) : null;
 
   const blockedUserIds = useMemo(
     () => (userData?.blockedUsers?.map((u) => u._id || u) || []),
@@ -39,9 +93,14 @@ const FriendRequests = () => {
     [blockedUserIds]
   );
 
-  const fetchRequests = useCallback(async () => {
+  const fetchRequests = useCallback(async (options = {}) => {
+    const { silent = false } = options;
+
     try {
-      setIsLoadingRequests(true);
+      if (!silent) {
+        setIsLoadingRequests(true);
+      }
+
       const response = await API.friend.getAllRequests();
       console.log("Fetched requests:", response);
 
@@ -51,12 +110,15 @@ const FriendRequests = () => {
       };
 
       setRawRequestsData(latestData);
+      saveCachedRequests(cacheKey, latestData);
     } catch (error) {
       console.error("Error fetching requests:", error);
     } finally {
-      setIsLoadingRequests(false);
+      if (!silent) {
+        setIsLoadingRequests(false);
+      }
     }
-  }, []);
+  }, [cacheKey]);
 
   // Re-apply local filtering when blocked users change without refetching from API.
   useEffect(() => {
@@ -64,7 +126,13 @@ const FriendRequests = () => {
   }, [rawRequestsData, applyBlockedFilter]);
 
   useEffect(() => {
-    fetchRequests();
+    const cachedRequests = loadCachedRequests(cacheKey);
+    if (cachedRequests) {
+      setRawRequestsData(cachedRequests);
+      fetchRequests({ silent: true });
+    } else {
+      fetchRequests();
+    }
     
     // Listen for real-time friend request events
     const handleFriendRequestReceived = () => {
@@ -99,7 +167,7 @@ const FriendRequests = () => {
       socket.off(SOCKET_EVENTS.FRIEND_REQUEST_ACCEPTED, handleFriendRequestAccepted);
       socket.off(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED, handleFriendRequestRejected);
     };
-  }, [fetchRequests]);
+  }, [cacheKey, fetchRequests]);
 
   const FriendRequestResponseCall = async (friendId, action) => {
     try {
@@ -117,6 +185,15 @@ const FriendRequests = () => {
             ...prev,
             pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
           }));
+
+          setRawRequestsData((prev) => {
+            const updated = {
+              ...prev,
+              pendingRequests: prev.pendingRequests.filter((request) => request._id !== friendId),
+            };
+            saveCachedRequests(cacheKey, updated);
+            return updated;
+          });
           
           
         } else if (action === 'reject') {
@@ -129,6 +206,15 @@ const FriendRequests = () => {
             ...prev,
             pendingRequests: prev.pendingRequests.filter(request => request._id !== friendId)
           }));
+
+          setRawRequestsData((prev) => {
+            const updated = {
+              ...prev,
+              pendingRequests: prev.pendingRequests.filter((request) => request._id !== friendId),
+            };
+            saveCachedRequests(cacheKey, updated);
+            return updated;
+          });
           
         }
       }

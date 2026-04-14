@@ -42,13 +42,12 @@ export const verifyOTP = async (email, otp) => {
   return response.data;
 };
 
-export const resetPassword = async (email, newPassword) => {
-  
+export const resetPassword = async (resetToken, newPassword) => {
   const response = await axiosInstance.post("/api/otp/reset-password", {
-    email,
+    resetToken,
     newPassword,
   });
-  return response;
+  return response.data;
 };
 
 export  const authAPI = {

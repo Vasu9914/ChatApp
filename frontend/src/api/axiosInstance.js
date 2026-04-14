@@ -4,6 +4,18 @@ const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_BACKEND_URL || "http://localhost:5000",
 });
 const isAuthError = false;
+
+const isAuthEndpoint = (url = "") => {
+  const normalizedUrl = url.split("?")[0];
+  return (
+    normalizedUrl.includes("/api/user/login") ||
+    normalizedUrl.includes("/api/user/signup") ||
+    normalizedUrl.includes("/api/otp/forgot-password") ||
+    normalizedUrl.includes("/api/otp/verify-otp") ||
+    normalizedUrl.includes("/api/otp/reset-password")
+  );
+};
+
 // Attach token automatically
 axiosInstance.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
@@ -17,16 +29,14 @@ let isRedirecting = false;
 let isNetworkError = false;
 axiosInstance.interceptors.response.use(
   (response) => {
-    if (response.data?.success) {
-      toast.success(response.data.message);
-    }
     return response;
   },
   (error) => {
     const status = error.response?.status;
     const message = error.response?.data?.message;
+    const requestUrl = error.config?.url || "";
 
-    if (status === 401) {
+    if (status === 401 && !isAuthEndpoint(requestUrl)) {
       if (!isRedirecting) {
         isRedirecting = true;
 

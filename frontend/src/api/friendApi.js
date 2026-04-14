@@ -1,5 +1,6 @@
 import axiosInstance from "./axiosInstance";
 import { API_ENDPOINTS } from "../utils/constants";
+import { toast } from "react-toastify";
 
 
 
@@ -23,11 +24,13 @@ export const deleteFriend = async (friendId) => {
 
 export const blockFriend = async (friendId) => {
   const res = await axiosInstance.post("/api/user/blockUser", { friendId });
+  toast.success(res.data.message);
   return res.data;
 };
 
 export const unblockFriend = async (friendId) => {
   const res = await axiosInstance.post("/api/user/unblockUser", { friendId });
+  toast.success(res.data.message);
   return res.data;
 };
 

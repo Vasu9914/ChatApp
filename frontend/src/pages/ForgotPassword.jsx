@@ -38,6 +38,9 @@ const ForgotPassword = () => {
     setFormError("");
     setIsLoading(true);
     try {
+      sessionStorage.removeItem("passwordResetToken");
+      sessionStorage.removeItem("passwordResetEmail");
+
       const responce = await axios.post(`${backendUrl}/api/otp/forgot-password`, {
         email,
       });
@@ -45,7 +48,7 @@ const ForgotPassword = () => {
       console.log("responce from send otp ", responce);
       if (responce.data.success) {
         toast.success("OTP sent successfully!");
-        localStorage.setItem("email", email);
+        sessionStorage.setItem("passwordResetEmail", email);
         setTimeout(() => {
           navigate("/verify-otp");
         }, 2000);

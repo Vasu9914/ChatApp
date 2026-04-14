@@ -233,7 +233,6 @@ const UserContextProvider = ({ children }) => {
         friends: [...(prev.friends || []), user]
       }));
       
-      toast.info(`${user.name} unblocked you! They've been added to your friends.`);
     });
 
     // Handle user blocked (someone blocked you)
@@ -252,7 +251,6 @@ const UserContextProvider = ({ children }) => {
         friends: (prev.friends || []).filter(f => f._id !== userId)
       }));
       
-      toast.warning(`${data.user.name} blocked you. They were removed from your friends.`);
     });
 
     // Handle friend request accepted (when someone accepts your request)

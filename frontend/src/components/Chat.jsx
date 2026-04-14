@@ -1,5 +1,5 @@
-import { use, useContext, useEffect, useRef, useState } from "react";
-import { getMessages, clearChat } from "../api/messagesApi.js";
+import { useContext, useEffect, useRef, useState } from "react";
+import { getMessages } from "../api/messagesApi.js";
 import MessageList from "./MessageList.jsx";
 import MessageInput from "./MessageInput.jsx";
 import socket from "../services/socket.js";
@@ -8,6 +8,59 @@ import API from "../api/index.js";
 import { UserContext } from "../contexts/UserContext.jsx";
 import { SOCKET_EVENTS } from "../utils/constants.js";
 
+const chatMessagesCache = new Map();
+const CHAT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+const getCacheKey = (userId, friendId) => `${userId}:${friendId}`;
+
+const loadCachedMessages = (cacheKey) => {
+  if (!cacheKey) return null;
+
+  const memoryEntry = chatMessagesCache.get(cacheKey);
+  if (memoryEntry && Date.now() - memoryEntry.updatedAt < CHAT_CACHE_TTL_MS) {
+    return memoryEntry.messages;
+  }
+
+  try {
+    const serialized = sessionStorage.getItem(`chatMessages:${cacheKey}`);
+    if (!serialized) return null;
+
+    const parsed = JSON.parse(serialized);
+    if (!parsed || !Array.isArray(parsed.messages) || !parsed.updatedAt) {
+      sessionStorage.removeItem(`chatMessages:${cacheKey}`);
+      return null;
+    }
+
+    if (Date.now() - parsed.updatedAt >= CHAT_CACHE_TTL_MS) {
+      sessionStorage.removeItem(`chatMessages:${cacheKey}`);
+      return null;
+    }
+
+    chatMessagesCache.set(cacheKey, parsed);
+    return parsed.messages;
+  } catch {
+    sessionStorage.removeItem(`chatMessages:${cacheKey}`);
+    return null;
+  }
+};
+
+const saveCachedMessages = (cacheKey, messages) => {
+  if (!cacheKey) return;
+
+  const entry = {
+    messages,
+    updatedAt: Date.now(),
+  };
+
+  chatMessagesCache.set(cacheKey, entry);
+
+  try {
+    sessionStorage.setItem(`chatMessages:${cacheKey}`, JSON.stringify(entry));
+  } catch {
+    // Ignore storage quota errors and keep in-memory cache.
+  }
+};
+
 export default function Chat({ friendId, userId, friendData, onBlockUser, onBack }) {
   const { setFriendData, setUserData } = useContext(UserContext);
   const [messages, setMessages] = useState([]);
@@ -15,17 +68,28 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
   const [clearing, setClearing] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const optionsRef = useRef(null);
+  const cacheKey = userId && friendId ? getCacheKey(userId, friendId) : null;
 
   // Get friend info
   const friend = typeof friendData === 'object' && friendData._id ? friendData : {};
   const friendName = friend.name || "User";
-  const isOnline = friend.isOnline || false;
-  const lastSeen = friend.lastSeen ? new Date(friend.lastSeen).toLocaleString() : "Offline";
+  const isOnline = friend.isOnline === true || friend.isOnline === "true";
+  const parsedLastSeen = friend.lastSeen ? new Date(friend.lastSeen) : null;
+  const hasValidLastSeen = parsedLastSeen && !Number.isNaN(parsedLastSeen.getTime());
+  const offlineLabel = hasValidLastSeen
+    ? `Last seen ${parsedLastSeen.toLocaleString()}`
+    : "Offline";
 
   useEffect(() => {
     if (!friendId || !userId) return;
 
-    // ⭐ EMIT: User is now viewing this chat
+    const cachedMessages = loadCachedMessages(cacheKey);
+    if (cachedMessages) {
+      setMessages(cachedMessages);
+      setLoading(false);
+    }
+
+    // User is now viewing this chat
     socket.emit(SOCKET_EVENTS.JOIN_CHAT_ROOM, {
       myId: userId,
       friendId: friendId,
@@ -33,30 +97,37 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
     console.log(`📤 Emitted joinChatRoom - User ${userId} viewing chat with ${friendId}`);
 
     const fetchMessages = async () => {
-      setLoading(true);
+      if (!cachedMessages) {
+        setLoading(true);
+      }
+
       try {
         const response = await getMessages(friendId, 0, 50);
         if (response.success) {
-          setMessages(response.messages || []);
+          const latestMessages = response.messages || [];
+          setMessages(latestMessages);
+          saveCachedMessages(cacheKey, latestMessages);
         }
       } catch (error) {
         console.error("Error fetching messages:", error);
       } finally {
-        setLoading(false);
+        if (!cachedMessages) {
+          setLoading(false);
+        }
       }
     };
 
     fetchMessages();
 
-    // Cleanup: Emit when leaving chat
+    //  Emit when leaving chat
     return () => {
       socket.emit(SOCKET_EVENTS.LEAVE_CHAT_ROOM, {
         myId: userId,
         friendId: friendId,
       });
-      console.log(`📤 Emitted LeaveChatRoom - User ${userId} left chat with ${friendId}`);
+      console.log(`Emitted LeaveChatRoom - User ${userId} left chat with ${friendId}`);
     };
-  }, [friendId, userId]);
+  }, [cacheKey, friendId, userId]);
 
    const handleClearChat = async () => {
 
@@ -64,6 +135,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
     try {
       const response = await API.message.clearChat(friendId);
       setMessages([]);
+      saveCachedMessages(cacheKey, []);
     } catch (error) {
       console.error("Error clearing chat:", error);
         
@@ -75,7 +147,11 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
   const handleDelete = async (messageId) => {
     try {
          await API.message.deleteMessage(messageId);
-        setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
+        setMessages((prev) => {
+          const updatedMessages = prev.filter((msg) => msg._id !== messageId);
+          saveCachedMessages(cacheKey, updatedMessages);
+          return updatedMessages;
+        });
     } catch (error) {
         console.error("Error deleting message:", error);
     }
@@ -141,7 +217,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
         return;
       }
       
-      // ⭐ If message is from friend and chat is open, mark as READ
+      //  If message is from friend and chat is open, mark as READ
       if (messageData.sender !== userId) {
         console.log(`📨 Message from friend - marking as read`);
         // Mark as read on backend
@@ -150,15 +226,15 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
         } catch (error) {
           console.error("Error marking as read:", error);
         }
-        // Set isRead to true in frontend
-        messageData.isRead = true;
       }
       
       setMessages((prev) => {
         if (prev.some(msg => msg._id === messageData._id)) {
           return prev; 
         }
-        return [...prev, messageData];
+        const updatedMessages = [...prev, messageData];
+        saveCachedMessages(cacheKey, updatedMessages);
+        return updatedMessages;
       });
     };
 
@@ -167,7 +243,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
     return () => {
       socket.off(SOCKET_EVENTS.NEW_MESSAGE, handleNewMessage);
     };
-  }, [friendId, userId]);
+  }, [cacheKey, friendId, userId]);
 
 
 
@@ -179,23 +255,30 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
       console.log("Chat cleared:", data);
       if(data.friendId.toString() === userId.toString()) {
         setMessages([]);
+        saveCachedMessages(cacheKey, []);
         toast.info("Chat has been cleared");
       }
     };
 
     const handleMessageDeleted = (data) => {
       console.log("Message deleted:", data);
-      setMessages((prev) => prev.filter((msg) => msg._id !== data.messageId));
+      setMessages((prev) => {
+        const updatedMessages = prev.filter((msg) => msg._id !== data.messageId);
+        saveCachedMessages(cacheKey, updatedMessages);
+        return updatedMessages;
+      });
     };
 
     const handleMessagesRead = (data) => {
-      console.log("Messages marked as read:", data);
-      setMessages((prev) =>
-        prev.map((msg) => ({
+      console.log("Messages marked nskjnkjsdnnjknkj as read:", data);
+      setMessages((prev) => {
+        const updatedMessages = prev.map((msg) => ({
           ...msg,
           isRead: true,
-        }))
-      );
+        }));
+        saveCachedMessages(cacheKey, updatedMessages);
+        return updatedMessages;
+      });
     };
 
     socket.on(SOCKET_EVENTS.CHAT_CLEARED, handleChatCleared);
@@ -207,7 +290,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
       socket.off(SOCKET_EVENTS.MESSAGE_DELETED, handleMessageDeleted);
       socket.off(SOCKET_EVENTS.MESSAGES_READ, handleMessagesRead);
     };
-  }, []);
+  }, [cacheKey, friendId, userId]);
 
   // Handle click outside dropdown
   useEffect(() => {
@@ -234,9 +317,9 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
   }
 
   return (
-    <div className="flex flex-col h-full bg-gray-50">
+    <div className="flex flex-col min-h-0 h-full overflow-hidden bg-gray-50">
       {/* Chat Header with Friend Info */}
-      <div className="bg-white border-b border-gray-200 px-4 py-3 shadow-sm">
+      <div className="bg-white border-b border-gray-200 px-4 py-3 shadow-sm flex-shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 flex-1">
             {/* Mobile Back Button */}
@@ -273,7 +356,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
                     Active now
                   </span>
                 ) : (
-                  <span>Last seen {lastSeen}</span>
+                  <span>{offlineLabel}</span>
                 )}
               </p>
             </div>

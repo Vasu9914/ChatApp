@@ -25,16 +25,21 @@ const Dashboard = () => {
   const [lastSeen, setLastSeen] = useState(null);
   const [allFriendData, setAllFriendData] = useState(friendData);
   const [searchTerm, setSearchTerm] = useState("");
-  const [activeTab, setActiveTab] = useState("friends");
+  const [activeTab, setActiveTab] = useState(() => {
+    return sessionStorage.getItem("dashboardActiveTab") || "friends";
+  });
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [deletingFriendId, setDeletingFriendId] = useState(null);
+
+  useEffect(() => {
+    sessionStorage.setItem("dashboardActiveTab", activeTab);
+  }, [activeTab]);
 
   const handleLogout = () => {
     setShowLogoutConfirm(true);
   };
 
   const confirmLogout = () => {
-    toast.info("Logged out successfully");
     setShowLogoutConfirm(false);
     setToken(null);
     navigate("/login");
@@ -167,7 +172,7 @@ const Dashboard = () => {
 
   if (isDataLoading && !userData) {
     return (
-      <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200">
+      <div className="flex h-[100dvh] bg-gradient-to-br from-gray-50 to-gray-200">
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mb-4"></div>
@@ -183,11 +188,20 @@ const Dashboard = () => {
 
   if (!userData) {
     return (
-      <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200">
+      <div className="flex h-[100dvh] bg-gradient-to-br from-gray-50 to-gray-200">
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center">
             <h2 className="text-xl font-semibold text-gray-700 mb-2">Unable to load chat</h2>
             <p className="text-gray-500">Please login again to continue.</p>
+            <button
+              onClick={() => {
+                setToken(null);
+                navigate("/login");
+              }}
+              className="mt-4 inline-flex items-center gap-2 bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600"
+            >
+              Go to Login
+            </button>
           </div>
         </div>
       </div>
@@ -207,9 +221,9 @@ const Dashboard = () => {
 
 
   return (
-    <div className="flex h-screen bg-gradient-to-br from-gray-50 to-gray-200" onClick={() => isAddOptionOpen && setIsAddOptionOpen(false)}>
+    <div className="flex h-[100dvh] overflow-hidden bg-gradient-to-br from-gray-50 to-gray-200" onClick={() => isAddOptionOpen && setIsAddOptionOpen(false)}>
       {/* Sidebar - Friends List */}
-      <div className={`bg-white/90 backdrop-blur border-r border-gray-200 flex-col shadow-sm ${selectedFriend ? 'hidden md:flex md:w-80' : 'flex w-full md:w-80'}`}>
+      <div className={`bg-white/90 backdrop-blur border-r border-gray-200 flex-col min-h-0 shadow-sm ${selectedFriend ? 'hidden md:flex md:w-80' : 'flex w-full md:w-80'}`}>
         {/* Tabs for Friends / Blocked Friends */}
         <div className="flex flex-row border-b border-gray-200">
           <button
@@ -422,9 +436,9 @@ const Dashboard = () => {
       </div>
 
       {/* Main Chat Area */}
-      <div className={`flex-1 flex-col h-full w-full ${!selectedFriend ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`flex-1 flex-col min-h-0 h-full w-full ${!selectedFriend ? 'hidden md:flex' : 'flex'}`}>
         {selectedFriend ? (
-          <div className="flex-1 flex flex-col h-full">
+          <div className="flex-1 flex flex-col min-h-0 h-full">
             
             {userData.blockedUsers?.includes(selectedFriend._id) ? (
               <div className="flex-1 flex items-center justify-center bg-gray-50">

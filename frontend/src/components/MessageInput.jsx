@@ -42,7 +42,7 @@ export default function MessageInput({ friendId, userId, setMessages }) {
   };
 
   return (
-    <div className="border-t border-gray-200 bg-white p-4">
+    <div className="border-t border-gray-200 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] flex-shrink-0">
       <form onSubmit={handleSend} className="flex gap-2 items-center">
         {/* Attach button */}
         <button

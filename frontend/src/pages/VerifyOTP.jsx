@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 const VerifyOTP = () => {
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const { backendUrl, token, navigate } = useContext(GlobalContext);
+  const { backendUrl, navigate } = useContext(GlobalContext);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -19,7 +19,7 @@ const VerifyOTP = () => {
   };
 
   const handleResendOTP = async () => {
-    const email = localStorage.getItem("email");
+    const email = sessionStorage.getItem("passwordResetEmail");
     if (!email) {
       toast.error("Email not found. Please start over.");
       navigate("/forgot-password");
@@ -27,11 +27,16 @@ const VerifyOTP = () => {
     }
     setIsLoading(true);
     try {
-      const response = await axios.post(`${backendUrl}/api/otp/send-otp`, {
+      const response = await axios.post(`${backendUrl}/api/otp/forgot-password`, {
         email,
       });
+
+      if (response.data.success) {
+        toast.success("OTP resent successfully");
+      }
     } catch (error) {
       console.error("Failed to resend OTP:", error);
+      toast.error(error?.response?.data?.message || "Failed to resend OTP");
     } finally {
       setIsLoading(false);
     }
@@ -44,13 +49,16 @@ const VerifyOTP = () => {
         `${backendUrl}/api/otp/verify-otp`,
         {
           otp,
-          email: localStorage.getItem("email"),
-        },
-        { headers: { token } }
+          email: sessionStorage.getItem("passwordResetEmail"),
+        }
       );      
+      if (response.data?.resetToken) {
+        sessionStorage.setItem("passwordResetToken", response.data.resetToken);
+      }
       navigate("/reset-password");
     } catch (error) {
       console.error("OTP verification error:", error);
+      toast.error(error?.response?.data?.message || "OTP verification failed");
     } finally {
       setIsLoading(false);
     }
