@@ -323,7 +323,8 @@ const markMessagesAsRead = async (req, res) => {
     );
 
     io.to(friendId).emit(SOCKET_EVENTS.MESSAGES_READ, { friendId, userId });
-
+    
+    
     //clear in redis all of that friend count
     await redisClient.hDel(`user:${userId}:unreadCounts`, friendId.toString());
 
