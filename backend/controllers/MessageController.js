@@ -3,6 +3,7 @@ import { redisClient } from "../config/redisClient.js";
 import userModel from "../models/userModel.js";
 import { v2 as cloudinary } from "cloudinary";
 import mongoose from "mongoose";
+import { SOCKET_EVENTS } from "../constants/socketEvents.js";
 const getMessages = async (req, res) => {
   const { friendId } = req.params;
   const userId = req.user._id;
@@ -185,8 +186,8 @@ const sendMessage = async (req, res) => {
       ...newMessage.toObject(),
       timestamp: new Date(),
     };
-    io.to(receiverId.toString()).emit("newMessage", messageData);
-    io.to(senderId.toString()).emit("newMessage", messageData);
+    io.to(receiverId.toString()).emit(SOCKET_EVENTS.NEW_MESSAGE, messageData);
+    io.to(senderId.toString()).emit(SOCKET_EVENTS.NEW_MESSAGE, messageData);
     console.log("Emitted newMessage to rooms:", receiverId, senderId);
     
     console.log("Saved last message in Redis for user:", receiverId);
@@ -215,7 +216,7 @@ const sendMessage = async (req, res) => {
     // Only increment unread count if user is NOT viewing the chat
     
     if (!isReceiverViewingChat) {
-      io.to(receiverId.toString()).emit("updatelastmessage", {
+      io.to(receiverId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
         friendId: senderId.toString(),
         content: content || "",
         image: imageUrl || "",
@@ -321,7 +322,7 @@ const markMessagesAsRead = async (req, res) => {
       { $set: { isRead: true } }
     );
 
-    io.to(friendId).emit("messagesRead", { friendId, userId });
+    io.to(friendId).emit(SOCKET_EVENTS.MESSAGES_READ, { friendId, userId });
 
     //clear in redis all of that friend count
     await redisClient.hDel(`user:${userId}:unreadCounts`, friendId.toString());
@@ -383,7 +384,7 @@ const deleteMessage = async (req, res) => {
     const deletedMessage = await messageModel.findByIdAndDelete(messageId);
 
     console.log("Message deleted:", deletedMessage);
-    io.to(deletedMessage.receiver.toString()).emit("messageDeleted", {
+    io.to(deletedMessage.receiver.toString()).emit(SOCKET_EVENTS.MESSAGE_DELETED, {
       messageId,
       sender: deletedMessage.sender,
       receiver: deletedMessage.receiver,
@@ -518,7 +519,7 @@ const clearChat = async (req, res) => {
       { $set: { deletedByReceiver: true } }
     );
       
-    io.to(friendId.toString()).emit("updatelastmessage", {
+    io.to(friendId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
     friendId: userId.toString(), // Add the sender ID as friendId
     content: "No messages yet",
     image: "",
@@ -527,7 +528,7 @@ const clearChat = async (req, res) => {
     });
 
     //this same apply to the sender as well
-    io.to(userId.toString()).emit("updatelastmessage", {
+    io.to(userId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
       friendId: friendId.toString(), // Add the sender ID as friendId
       content: "No messages yet",
       image: "",

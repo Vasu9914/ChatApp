@@ -2,6 +2,7 @@ import userModel from "../models/userModel.js";
 import OTP from "../models/otpModel.js";
 import { sendOtpEmail } from "../services/emailService.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { SOCKET_EVENTS } from "../constants/socketEvents.js";
 
 const storeOTP = asyncHandler(async (req, res) => {
   const { email } = req.body;
@@ -68,12 +69,12 @@ const resetPassword = asyncHandler(async (req, res) => {
   user.tokenVersion += 1; // Invalidate existing tokens
   await user.save();
 
-  io.to(user._id.toString()).emit("passwordReset", {
+  io.to(user._id.toString()).emit(SOCKET_EVENTS.PASSWORD_RESET, {
     message: "Your password has been reset successfully",
     userId: user._id,
     email: user.email,
   });
-  io.to(user._id.toString()).emit("forceLogout", {
+  io.to(user._id.toString()).emit(SOCKET_EVENTS.FORCE_LOGOUT, {
     message: "You have been logged out due to password reset",
   });
 

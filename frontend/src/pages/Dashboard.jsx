@@ -9,6 +9,7 @@ import FriendRequests from "../components/FriendRequests.jsx";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
 import { UserContext } from "../contexts/UserContext.jsx";
 import socket from "../services/socket.js";
+import { SOCKET_EVENTS } from "../utils/constants.js";
 const Dashboard = () => {
   const { friendData, userData, isLoadingFriends, isDataLoading, setUserData, resetUnreadCount,setFriendData } =
     useContext(UserContext);
@@ -111,7 +112,7 @@ const Dashboard = () => {
 
   // Listen for real-time status changes
   useEffect(() => {
-    socket.on("statusChanged", (statusUpdate) => {
+    socket.on(SOCKET_EVENTS.STATUS_CHANGED, (statusUpdate) => {
       const { userId, isOnline, lastSeen } = statusUpdate;
 
       if (selectedFriend && selectedFriend._id === userId) {
@@ -126,7 +127,7 @@ const Dashboard = () => {
       }
     });
     return () => {
-      socket.off("statusChanged");
+      socket.off(SOCKET_EVENTS.STATUS_CHANGED);
     };
   }, [selectedFriend]);
 

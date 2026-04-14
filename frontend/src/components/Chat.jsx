@@ -6,6 +6,7 @@ import socket from "../services/socket.js";
 import { toast } from "react-toastify";
 import API from "../api/index.js";
 import { UserContext } from "../contexts/UserContext.jsx";
+import { SOCKET_EVENTS } from "../utils/constants.js";
 
 export default function Chat({ friendId, userId, friendData, onBlockUser, onBack }) {
   const { setFriendData, setUserData } = useContext(UserContext);
@@ -25,7 +26,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
     if (!friendId || !userId) return;
 
     // ⭐ EMIT: User is now viewing this chat
-    socket.emit("joinChatRoom", {
+    socket.emit(SOCKET_EVENTS.JOIN_CHAT_ROOM, {
       myId: userId,
       friendId: friendId,
     });
@@ -49,7 +50,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
 
     // Cleanup: Emit when leaving chat
     return () => {
-      socket.emit("LeaveChatRoom", {
+      socket.emit(SOCKET_EVENTS.LEAVE_CHAT_ROOM, {
         myId: userId,
         friendId: friendId,
       });
@@ -161,10 +162,10 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
       });
     };
 
-    socket.on("newMessage", handleNewMessage);
+    socket.on(SOCKET_EVENTS.NEW_MESSAGE, handleNewMessage);
 
     return () => {
-      socket.off("newMessage", handleNewMessage);
+      socket.off(SOCKET_EVENTS.NEW_MESSAGE, handleNewMessage);
     };
   }, [friendId, userId]);
 
@@ -197,14 +198,14 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
       );
     };
 
-    socket.on("chatCleared", handleChatCleared);
-    socket.on("messageDeleted", handleMessageDeleted);
-    socket.on("messagesRead", handleMessagesRead);
+    socket.on(SOCKET_EVENTS.CHAT_CLEARED, handleChatCleared);
+    socket.on(SOCKET_EVENTS.MESSAGE_DELETED, handleMessageDeleted);
+    socket.on(SOCKET_EVENTS.MESSAGES_READ, handleMessagesRead);
 
     return () => {
-      socket.off("chatCleared", handleChatCleared);
-      socket.off("messageDeleted", handleMessageDeleted);
-      socket.off("messagesRead", handleMessagesRead);
+      socket.off(SOCKET_EVENTS.CHAT_CLEARED, handleChatCleared);
+      socket.off(SOCKET_EVENTS.MESSAGE_DELETED, handleMessageDeleted);
+      socket.off(SOCKET_EVENTS.MESSAGES_READ, handleMessagesRead);
     };
   }, []);
 

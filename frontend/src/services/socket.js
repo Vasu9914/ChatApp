@@ -1,4 +1,5 @@
 import { io } from "socket.io-client";
+import { SOCKET_EVENTS } from "../utils/constants.js";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 const socket = io(backendUrl, {
@@ -14,11 +15,11 @@ const socket = io(backendUrl, {
   maxReconnectionAttempts: 5,
 });
 
-socket.on("connect", () => {
+socket.on(SOCKET_EVENTS.CONNECT, () => {
   console.log(" Socket connected successfully:", socket.id);
 });
 
-socket.on("disconnect", (reason) => {
+socket.on(SOCKET_EVENTS.DISCONNECT, (reason) => {
   console.log(" Socket disconnected:", reason);
 });
 

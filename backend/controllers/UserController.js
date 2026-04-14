@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { validateEmail, validateName } from "../utils/validation.js";
 import { getIO } from "../config/socket.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { SOCKET_EVENTS } from "../constants/socketEvents.js";
 // sign up
 const SignUp = asyncHandler(async (req, res) => {
   const { name, email, password, status } = req.body || {};
@@ -121,9 +122,16 @@ const Login = asyncHandler(async (req, res) => {
       }
     );
 
-    // Set user as online in Redis
+    // Set user as online in Redis with consistent payload shape.
     try {
-      await redisClient.setEx(`user:${user._id}:online`, 300, "true");
+      await redisClient.set(
+        `user:${user._id}:online`,
+        JSON.stringify({
+          isOnline: true,
+          lastSeen: new Date().toISOString(),
+        })
+      );
+      await redisClient.expire(`user:${user._id}:online`, 300);
     } catch (error) {
       console.error("Error setting user online in Redis:", error);
     }
@@ -265,7 +273,7 @@ const AddFriend = asyncHandler(async (req, res) => {
     await user.save();
     await friend.save();
 
-      getIO().to(friend._id.toString()).emit("friendRequestReceived", {
+      getIO().to(friend._id.toString()).emit(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED, {
         friend: {
           _id: user._id,
           name: user.name,
@@ -278,7 +286,7 @@ const AddFriend = asyncHandler(async (req, res) => {
       });
       console.log("Emitted friendRequestReceived event to:", friend._id);
 
-      getIO().to(userId.toString()).emit("friendRequestSent", {
+      getIO().to(userId.toString()).emit(SOCKET_EVENTS.FRIEND_REQUEST_SENT, {
         friend: {
           _id: friend._id,
           name: friend.name,
@@ -366,11 +374,25 @@ const changeOnlineStatus = asyncHandler(async (req, res) => {
     user.lastSeen = new Date(); // Update last seen time
     await user.save();
 
-    // Also update Redis for real-time status
+    // Also update Redis for real-time status with consistent payload.
     if (isOnline) {
-      await redisClient.setEx(`user:${userId}:online`, 300, "true"); // 5 minutes expiry
+      await redisClient.set(
+        `user:${userId}:online`,
+        JSON.stringify({
+          isOnline: true,
+          lastSeen: new Date().toISOString(),
+        })
+      );
+      await redisClient.expire(`user:${userId}:online`, 300);
     } else {
-      await redisClient.del(`user:${userId}:online`);
+      await redisClient.set(
+        `user:${userId}:online`,
+        JSON.stringify({
+          isOnline: false,
+          lastSeen: new Date().toISOString(),
+        })
+      );
+      await redisClient.expire(`user:${userId}:online`, 3600);
     }
 
     res.status(200).json({
@@ -425,13 +447,18 @@ const getOnlineStatus = asyncHandler(async (req, res) => {
       });
     }
 
-    const isOnline = JSON.parse(isOnlines);
+    const parsedStatus = JSON.parse(isOnlines);
+    // Backward compatibility for old values like "true".
+    const status =
+      typeof parsedStatus === "boolean"
+        ? { isOnline: parsedStatus, lastSeen: null }
+        : parsedStatus;
 
     return res.status(200).json({
       success: true,
       friendId,
-      isOnline: isOnline.isOnline,
-      lastSeen: isOnline.lastSeen,
+      isOnline: Boolean(status?.isOnline),
+      lastSeen: status?.lastSeen || null,
     });
   } catch (error) {
     console.error("Error fetching online status from Redis:", error);
@@ -495,10 +522,10 @@ const deleteFriend = asyncHandler(async (req, res) => {
     await friend.save();
     console.log("Friend removed from user's friend list:", friendId);
     console.log("Emitting friendDeleted event to user:", userId);
-    getIO().to(userId.toString()).emit("friendDeleted", {
+    getIO().to(userId.toString()).emit(SOCKET_EVENTS.FRIEND_DELETED, {
       friendId,
     }); // Notify the user that a friend has been deleted
-    getIO().to(friendId.toString()).emit("friendDeleted", {
+    getIO().to(friendId.toString()).emit(SOCKET_EVENTS.FRIEND_DELETED, {
       friendId: userId,
     });
     return res.status(200).json({
@@ -626,18 +653,13 @@ const blockUser = asyncHandler(async (req, res) => {
     ]);
     
     // Emit socket event to blocked user that they were blocked
-    getIO().to(friendId.toString()).emit("userBlocked", {
+    getIO().to(friendId.toString()).emit(SOCKET_EVENTS.USER_BLOCKED, {
       userId: userId,
       user: {
         _id: user._id,
         name: user.name,
         email: user.email,
       }
-    });
-    
-    // Emit socket event to blocker confirming block
-    getIO().to(userId.toString()).emit("userBlockedSuccess", {
-      friendId: friendId,
     });
     
     return res.status(200).json({
@@ -706,7 +728,7 @@ const unblockUser = asyncHandler(async (req, res) => {
     ]);
     
     // Emit socket event to unblocked user to add blocker back to their friends
-    getIO().to(friendId.toString()).emit("userUnblocked", {
+    getIO().to(friendId.toString()).emit(SOCKET_EVENTS.USER_UNBLOCKED, {
       userId: userId,
       user: {
         _id: user._id,
@@ -717,10 +739,6 @@ const unblockUser = asyncHandler(async (req, res) => {
       }
     });
     
-    // Emit socket event to blocker that unblock was successful
-    getIO().to(userId.toString()).emit("userUnblockedSuccess", {
-      friendId: friendId,
-    });
     
     return res.status(200).json({
       success: true,
@@ -863,7 +881,7 @@ const acceptRequest = asyncHandler(async (req, res) => {
     const io = req.app.get('io');
     if (io) {
       // Notify the requester that their request was accepted
-      getIO().to(friendId).emit('friendRequestAccepted', {
+      getIO().to(friendId).emit(SOCKET_EVENTS.FRIEND_REQUEST_ACCEPTED, {
         friendId: userId,
         friend: {
           _id: user._id,
@@ -874,17 +892,6 @@ const acceptRequest = asyncHandler(async (req, res) => {
         }
       });
       
-      // Notify the user who accepted about the new friend
-      getIO().to(userId.toString()).emit('newFriendAdded', {
-        friendId: friendId,
-        friend: {
-          _id: requester._id,
-          name: requester.name,
-          email: requester.email,
-          avatar: requester.avatar,
-          status: requester.status
-        }
-      });
     }
 
     // Fetch updated user with populated friends
@@ -990,7 +997,7 @@ const rejectRequest = asyncHandler(async (req, res) => {
     // Emit socket event to notify the requester that their request was rejected
     const io = req.app.get('io');
     if (io) {
-      getIO().to(friendId).emit('friendRequestRejected', {
+      getIO().to(friendId).emit(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED, {
         friendId: userId,
         message: 'Your friend request was rejected'
       });

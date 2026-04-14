@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import userModel from "../models/userModel.js";
+import { SOCKET_EVENTS } from "../constants/socketEvents.js";
 
 const userAuth = async (req, res, next) => {
   //this consider as a Bearer token
@@ -27,7 +28,7 @@ const userAuth = async (req, res, next) => {
 
     if (user.tokenVersion !== decoded.tokenVersion) {
       const io = req.app.get("io");
-      io.to(user._id.toString()).emit("forceLogout", {
+      io.to(user._id.toString()).emit(SOCKET_EVENTS.FORCE_LOGOUT, {
         message: "Your password is Changed ",
       });
 

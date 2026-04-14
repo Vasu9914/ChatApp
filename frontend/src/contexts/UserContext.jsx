@@ -4,6 +4,7 @@ import { getUserData as getUserDataAPI } from "../api/authApi";
 import { getLastMessage } from "../api/messagesApi.js";
 import socket from "../services/socket.js";
 import { GlobalContext } from "./GlobalContext";
+import { SOCKET_EVENTS } from "../utils/constants.js";
 
 export const UserContext = createContext();
 
@@ -101,12 +102,12 @@ const UserContextProvider = ({ children }) => {
   // Join socket room when user loaded
   useEffect(() => {
     if (userData) {
-      socket.emit("joinRoom", userData._id);
+      socket.emit(SOCKET_EVENTS.JOIN_ROOM, userData._id);
     }
   }, [userData]);
 
   useEffect(() => {
-    socket.on("friendDeleted", (data) => {
+    socket.on(SOCKET_EVENTS.FRIEND_DELETED, (data) => {
       const { friendId } = data;
 
       setFriendData((prevFriends) =>
@@ -114,7 +115,7 @@ const UserContextProvider = ({ children }) => {
       );
     });
 
-    socket.on("friendAdded", (data) => {
+    socket.on(SOCKET_EVENTS.FRIEND_ADDED, (data) => {
       const { friend } = data;
 
       setFriendData((prevFriends) => {
@@ -128,18 +129,18 @@ const UserContextProvider = ({ children }) => {
       // Removed toast to reduce UI blocking
     });
 
-    socket.on("passwordReset", (data) => {
+    socket.on(SOCKET_EVENTS.PASSWORD_RESET, (data) => {
       console.log("passwordReset event received:", data);
       const { message } = data;
       logoutWithMessage(message || "Password reset successful. Please log in again.", "success");
     });
 
-    socket.on("forceLogout", (data) => {
+    socket.on(SOCKET_EVENTS.FORCE_LOGOUT, (data) => {
       const { message } = data || {};
       logoutWithMessage(message || "Your session is no longer valid. Please log in again.", "error");
     });
 
-    socket.on("updatelastmessage",(data)=>{
+    socket.on(SOCKET_EVENTS.UPDATE_LAST_MESSAGE,(data)=>{
       console.log("updatelastmessage event received:", data);
       console.log("Looking for friendId:", data.friendId);
       
@@ -174,7 +175,7 @@ const UserContextProvider = ({ children }) => {
 
 
     // Handle friend request rejection notifications
-    socket.on("friendRequestRejected", (data) => {
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED, (data) => {
       
       
       // Update user data to remove from sent requests
@@ -187,7 +188,7 @@ const UserContextProvider = ({ children }) => {
     });
 
     // Handle incoming friend requests
-    socket.on("friendRequestReceived", (data) => {
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED, (data) => {
       
       const { friend } = data;
       
@@ -201,7 +202,7 @@ const UserContextProvider = ({ children }) => {
     });
 
     // Handle friend request sent confirmation
-    socket.on("friendRequestSent", (data) => {
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_SENT, (data) => {
       console.log("Friend request sent:", data);
       const { friend } = data;
       
@@ -213,7 +214,7 @@ const UserContextProvider = ({ children }) => {
     });
 
     // Handle user unblocked (someone unblocked you)
-    socket.on("userUnblocked", (data) => {
+    socket.on(SOCKET_EVENTS.USER_UNBLOCKED, (data) => {
       console.log("You were unblocked by:", data.user.name);
       const { user } = data;
       
@@ -236,7 +237,7 @@ const UserContextProvider = ({ children }) => {
     });
 
     // Handle user blocked (someone blocked you)
-    socket.on("userBlocked", (data) => {
+    socket.on(SOCKET_EVENTS.USER_BLOCKED, (data) => {
       console.log("You were blocked by:", data.user.name);
       const { userId } = data;
       
@@ -255,7 +256,7 @@ const UserContextProvider = ({ children }) => {
     });
 
     // Handle friend request accepted (when someone accepts your request)
-    socket.on("friendRequestAccepted", (data) => {
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_ACCEPTED, (data) => {
       console.log("Friend request accepted by:", data.friend.name);
       const { friend } = data;
       
@@ -279,18 +280,18 @@ const UserContextProvider = ({ children }) => {
     });
 
     return () => {
-      socket.off("friendDeleted");
-      socket.off("friendAdded");
-      socket.off("userUnblocked");
-      socket.off("userBlocked");
-      socket.off("friendRequestAccepted");
-      socket.emit("leaveUserRoom", userData?._id);
-      socket.off("passwordReset");
-      socket.off("forceLogout");
-      socket.off("updatelastmessage");
-      socket.off("friendRequestRejected");
-      socket.off("friendRequestReceived");
-      socket.off("friendRequestSent");
+      socket.off(SOCKET_EVENTS.FRIEND_DELETED);
+      socket.off(SOCKET_EVENTS.FRIEND_ADDED);
+      socket.off(SOCKET_EVENTS.USER_UNBLOCKED);
+      socket.off(SOCKET_EVENTS.USER_BLOCKED);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_ACCEPTED);
+      socket.emit(SOCKET_EVENTS.LEAVE_ROOM, userData?._id);
+      socket.off(SOCKET_EVENTS.PASSWORD_RESET);
+      socket.off(SOCKET_EVENTS.FORCE_LOGOUT);
+      socket.off(SOCKET_EVENTS.UPDATE_LAST_MESSAGE);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_SENT);
     };
   }, []);
 

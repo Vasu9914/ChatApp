@@ -3,6 +3,7 @@ import { FriendRequestResponse } from "../api/friendApi.js";
 import API from "../api/index.js";
 import { UserContext } from "../contexts/UserContext.jsx";
 import socket from "../services/socket.js";
+import { SOCKET_EVENTS } from "../utils/constants.js";
 
 const FriendRequests = () => {
   const { setUserData, setFriendData, userData } = useContext(UserContext);
@@ -87,16 +88,16 @@ const FriendRequests = () => {
     };
     
     // Subscribe to socket events
-    socket.on("friendRequestReceived", handleFriendRequestReceived);
-    socket.on("friendRequestSent", handleFriendRequestSent);
-    socket.on("friendRequestAccepted", handleFriendRequestAccepted);
-    socket.on("friendRequestRejected", handleFriendRequestRejected);
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED, handleFriendRequestReceived);
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_SENT, handleFriendRequestSent);
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_ACCEPTED, handleFriendRequestAccepted);
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED, handleFriendRequestRejected);
     
     return () => {
-      socket.off("friendRequestReceived", handleFriendRequestReceived);
-      socket.off("friendRequestSent", handleFriendRequestSent);
-      socket.off("friendRequestAccepted", handleFriendRequestAccepted);
-      socket.off("friendRequestRejected", handleFriendRequestRejected);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED, handleFriendRequestReceived);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_SENT, handleFriendRequestSent);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_ACCEPTED, handleFriendRequestAccepted);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED, handleFriendRequestRejected);
     };
   }, [fetchRequests]);
 
