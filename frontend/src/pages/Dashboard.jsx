@@ -40,6 +40,11 @@ const Dashboard = () => {
   };
 
   const confirmLogout = () => {
+    if (userData?._id) {
+      socket.emit(SOCKET_EVENTS.LEAVE_ROOM, userData._id);
+      socket.disconnect();
+    }
+
     setShowLogoutConfirm(false);
     setToken(null);
     navigate("/login");
