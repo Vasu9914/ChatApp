@@ -94,24 +94,21 @@ const resetPassword = asyncHandler(async (req, res) => {
 
   const email = tokenPayload.email;
 
-  const user = await userModel.findOne({ email });
+  const user = await userModel.findOneAndUpdate(
+    { email },
+    { password: newPassword, $inc: { tokenVersion: 1 } },
+    { new: true }
+  );
 
   if (!user) {
     return res.status(404).json({ success: false, message: "User not found" });
   }
 
-  // store the new password  simple
-  user.password = newPassword;
-  user.tokenVersion += 1; // Invalidate existing tokens
-  await user.save();
 
   io.to(user._id.toString()).emit(SOCKET_EVENTS.PASSWORD_RESET, {
     message: "Your password has been reset successfully",
     userId: user._id,
     email: user.email,
-  });
-  io.to(user._id.toString()).emit(SOCKET_EVENTS.FORCE_LOGOUT, {
-    message: "You have been logged out due to password reset",
   });
 
   console.log("Password reset successfully for email:", email);

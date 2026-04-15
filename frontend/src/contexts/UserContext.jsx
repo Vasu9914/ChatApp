@@ -15,11 +15,22 @@ const UserContextProvider = ({ children }) => {
   const [friendData, setFriendData] = useState([]);
   const { token, setToken, navigate } = useContext(GlobalContext);
 
-  const logoutWithMessage = (message, type = "error") => {
+  const leaveRoomAndDisconnect = (userId) => {
+    if (!userId) return;
+
+    try {
+      socket.emit(SOCKET_EVENTS.LEAVE_ROOM, userId);
+      socket.disconnect();
+    } catch (error) {
+      console.error("Error disconnecting socket during logout:", error);
+    }
+  };
+
+  const logout = () => {
+    leaveRoomAndDisconnect(userData?._id);
     setUserData(null);
     setFriendData([]);
     setToken(null);
-    toast[type](message || "You have been logged out");
     setTimeout(() => {
       navigate("/login");
     }, 300);
@@ -94,6 +105,10 @@ const UserContextProvider = ({ children }) => {
 
   // Get user data on token change
   useEffect(() => {
+    if (token && !socket.connected) {
+      socket.connect();
+    }
+
     if (token) {
       getUserData(); 
     } 
@@ -132,12 +147,12 @@ const UserContextProvider = ({ children }) => {
     socket.on(SOCKET_EVENTS.PASSWORD_RESET, (data) => {
       console.log("passwordReset event received:", data);
       const { message } = data;
-      logoutWithMessage(message || "Password reset successful. Please log in again.", "success");
+      logout(message);
     });
 
     socket.on(SOCKET_EVENTS.FORCE_LOGOUT, (data) => {
       const { message } = data || {};
-      logoutWithMessage(message || "Your session is no longer valid. Please log in again.", "error");
+      logout(message);
     });
 
     socket.on(SOCKET_EVENTS.UPDATE_LAST_MESSAGE,(data)=>{

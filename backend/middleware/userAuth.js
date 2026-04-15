@@ -29,12 +29,12 @@ const userAuth = async (req, res, next) => {
     if (user.tokenVersion !== decoded.tokenVersion) {
       const io = req.app.get("io");
       io.to(user._id.toString()).emit(SOCKET_EVENTS.FORCE_LOGOUT, {
-        message: "Your password is Changed ",
+        message: "may someone logged in with your account. or password has been changed. Please log in again.",
       });
 
       return res.status(401).json({
         success: false,
-        message: "Token is invalid. Please log in again.",
+        message: "Session invalidated. Please log in again.",
       });
     }
 
