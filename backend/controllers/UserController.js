@@ -104,7 +104,21 @@ const Login = asyncHandler(async (req, res) => {
   console.log("Login request received:", req.body);
   try {
     const user = await userModel
-      .findOne({ email, password })
+      .findOneAndUpdate(
+        { email, password },
+        {
+          $set: {
+            isOnline: true,
+            lastSeen: Date.now(),
+          },
+          $inc: {
+            tokenVersion: 1,
+          },
+        },
+        {
+          new: true,
+        }
+      )
       .select("-password"); // Exclude password from response
 
     if (!user) {
@@ -113,14 +127,6 @@ const Login = asyncHandler(async (req, res) => {
         message: "Invalid email or password",
       });
     }
-
-    await userModel.updateOne(
-      { _id: user._id },
-      {
-        isOnline: true,
-        lastSeen: Date.now(),
-      }
-    );
 
     // Set user as online in Redis with consistent payload shape.
     try {
