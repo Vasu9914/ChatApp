@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 export const GlobalContext = createContext();
 
 const GlobalContextProvider = ({ children }) => {
-  const backendUrl = import.meta.env.VITE_BACKEND_URL;
+  const backendUrl = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const navigate = useNavigate();
 

@@ -5,14 +5,6 @@ import getRoomId from "../services/getRoomId.js";
 
 const USER_STATUS_TTL_SECONDS = 3600;
 
-const getUserSessionsKey = (userId) => `user:${userId}:sessions`;
-
-const removeExpiredSessions = async (userId) => {
-  const userSessionsKey = getUserSessionsKey(userId);
-  const expiryCutoff = Date.now() - USER_STATUS_TTL_SECONDS * 1000;
-  await redisClient.zRemRangeByScore(userSessionsKey, 0, expiryCutoff);
-};
-
 const setOnlineStatus = async (userId, isOnline) => {
   const statusPayload = JSON.stringify({
     isOnline,
@@ -29,17 +21,13 @@ const broadcastStatusToFriends = async (io, userId, isOnline) => {
     if (!user) return;
 
     const friendIds = user.friends || [];
-
     for (let friendId of friendIds) {
-      const friend = await userModel.findById(friendId);
-
-      if (friend && !(friend.blockedUsers || []).includes(userId)) {
-        io.to(friendId.toString()).emit(SOCKET_EVENTS.STATUS_CHANGED, {
-          userId,
-          isOnline,
-          lastSeen: new Date(),
-        });
-      }
+      const roomId = getRoomId(userId, friendId);
+      io.to(roomId).emit(SOCKET_EVENTS.STATUS_CHANGED, {
+        userId,
+        isOnline,
+        lastSeen: new Date(),
+      });
     }
   } catch (error) {
     console.error("Error broadcasting user status:", error);
@@ -54,12 +42,12 @@ const broadcastStatusToFriends = async (io, userId, isOnline) => {
 /**
  * Handles user joining a chat room (opening a chat)
  */
-const handleJoinChatRoom = (socket) => ({ myId, friendId }) => {
+const handleJoinChatRoom = (socket) => async ({ myId, friendId }) => {
   const roomId = getRoomId(myId, friendId);
   socket.join(roomId);
 
-  socket.activeChat = friendId.toString();
-  socket.userId = myId.toString();
+  // Store active chat in Redis for efficient lookup
+  await redisClient.set(`user:${myId}:activeChat`, friendId.toString());
 
   console.log(`User ${myId} joined chat room: ${roomId}`);
   console.log(`User ${myId} is now viewing chat with ${friendId}`);
@@ -68,11 +56,12 @@ const handleJoinChatRoom = (socket) => ({ myId, friendId }) => {
 /**
  * Handles user leaving a chat room (closing a chat)
  */
-const handleLeaveChatRoom = (socket) => ({ myId, friendId }) => {
+const handleLeaveChatRoom = (socket) => async ({ myId, friendId }) => {
   const roomId = getRoomId(myId, friendId);
   socket.leave(roomId);
 
-  socket.activeChat = null;
+  // Remove active chat from Redis
+  await redisClient.del(`user:${myId}:activeChat`);
 
   console.log(`User ${myId} left chat room: ${roomId}`);
   console.log(`User ${myId} is no longer viewing chat`);
@@ -86,28 +75,11 @@ const handleJoinRoom = (socket, io) => async (userId) => {
 
   socket.join(normalizedUserId);
   socket.userId = normalizedUserId;
-  socket.activeChat = null;
-  socket.sessionStartedAt = Date.now();
 
-  await removeExpiredSessions(normalizedUserId);
-  const userSessionsKey = getUserSessionsKey(normalizedUserId);
-  const previousSessionCount = await redisClient.zCard(userSessionsKey);
-
-  await redisClient.zAdd(userSessionsKey, {
-    score: socket.sessionStartedAt,
-    value: socket.id,
-  });
-  await redisClient.expire(userSessionsKey, USER_STATUS_TTL_SECONDS);
-
-  if (previousSessionCount === 0) {
-    await setOnlineStatus(normalizedUserId, true);
-    await broadcastStatusToFriends(io, normalizedUserId, true);
-    console.log(`User ${normalizedUserId} became online`);
-  } else {
-    console.log(
-      `User ${normalizedUserId} opened another session (total: ${previousSessionCount + 1})`
-    );
-  }
+  // Mark user as online
+  await setOnlineStatus(normalizedUserId, true);
+  await broadcastStatusToFriends(io, normalizedUserId, true);
+  console.log(`User ${normalizedUserId} came online`);
 };
 
 /**
@@ -119,20 +91,10 @@ const handleLeaveRoom = (socket, io) => async (userId) => {
 
   socket.leave(normalizedUserId);
 
-  await removeExpiredSessions(normalizedUserId);
-  const userSessionsKey = getUserSessionsKey(normalizedUserId);
-  await redisClient.zRem(userSessionsKey, socket.id);
-  const remainingSessions = await redisClient.zCard(userSessionsKey);
-
-  if (remainingSessions === 0) {
-    await setOnlineStatus(normalizedUserId, false);
-    await broadcastStatusToFriends(io, normalizedUserId, false);
-    console.log(`User ${normalizedUserId} left room and became offline`);
-  } else {
-    console.log(
-      `User ${normalizedUserId} left one session (remaining: ${remainingSessions})`
-    );
-  }
+  // Mark user as offline
+  await setOnlineStatus(normalizedUserId, false);
+  await broadcastStatusToFriends(io, normalizedUserId, false);
+  console.log(`User ${normalizedUserId} went offline`);
 
   if (socket.userId === normalizedUserId) {
     socket.userId = null;
@@ -144,20 +106,10 @@ const handleLeaveRoom = (socket, io) => async (userId) => {
  */
 const handleDisconnect = (socket, io) => async (reason) => {
   if (socket.userId) {
-    await removeExpiredSessions(socket.userId);
-    const userSessionsKey = getUserSessionsKey(socket.userId);
-    await redisClient.zRem(userSessionsKey, socket.id);
-    const remainingSessions = await redisClient.zCard(userSessionsKey);
-
-    if (remainingSessions === 0) {
-      await setOnlineStatus(socket.userId, false);
-      await broadcastStatusToFriends(io, socket.userId, false);
-      console.log(`User ${socket.userId} disconnected and became offline`);
-    } else {
-      console.log(
-        `User ${socket.userId} disconnected one session (remaining: ${remainingSessions})`
-      );
-    }
+    // Mark user as offline when disconnected
+    await setOnlineStatus(socket.userId, false);
+    await broadcastStatusToFriends(io, socket.userId, false);
+    console.log(`User ${socket.userId} disconnected and went offline`);
 
     socket.userId = null;
   }

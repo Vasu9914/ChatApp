@@ -2,25 +2,30 @@ import nodemailer from "nodemailer";
 
 async function sendOtpEmail(toEmail, otp) {
   try {
-    if (!process.env.EMAIL_USERNAME || !process.env.EMAIL_PASSWORD) {
-      throw new Error("Email credentials not configured. Set EMAIL_USERNAME and EMAIL_PASSWORD in .env");
+    const emailUser = process.env.EMAIL_USERNAME || process.env.EMAIL_USER;
+    const emailPass = process.env.EMAIL_PASSWORD || process.env.EMAIL_PASS;
+
+    if (!emailUser || !emailPass) {
+      throw new Error(
+        "Email credentials not configured. Set EMAIL_USERNAME/EMAIL_USER and EMAIL_PASSWORD in .env"
+      );
     }
 
-     let transporter = nodemailer.createTransport({
-        host: "smtp.gmail.com",
-        port: 587, // or 465
-        secure: false, // true for 465, false for 587 (TLS)
-        auth: {
-          user: process.env.EMAIL_USERNAME,
-          pass: process.env.EMAIL_PASSWORD,
-        },
-        connectionTimeout: 10000, // 10s timeout
-        greetingTimeout: 10000,
-        socketTimeout: 10000,
-      });
+    let transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 587, // or 465
+      secure: false, // true for 465, false for 587 (TLS)
+      auth: {
+        user: emailUser,
+        pass: emailPass,
+      },
+      connectionTimeout: 10000, // 10s timeout
+      greetingTimeout: 10000,
+      socketTimeout: 10000,
+    });
 
     const mailOptions = {
-      from: `ChatApp Support <${process.env.EMAIL_USERNAME}>`,
+      from: `ChatApp Support <${emailUser}>`,
       to: toEmail,
       subject: "Your OTP Code",
       text: `Your OTP code is ${otp}. It will expire in 10 minutes.`,

@@ -192,28 +192,18 @@ const sendMessage = async (req, res) => {
     
     console.log("Saved last message in Redis for user:", receiverId);
     
-    // ⭐ SMART UNREAD LOGIC: Check if receiver is actively viewing this chat
-    const receiverSockets = io.sockets.sockets;
-    let isReceiverViewingChat = false;
+    // ⭐ SMART UNREAD LOGIC: Check if receiver is actively viewing this chat (via Redis)
+    const activeChat = await redisClient.get(`user:${receiverId}:activeChat`);
+    const isReceiverViewingChat = activeChat === senderId.toString();
     
-    console.log(`🔍 Checking active chats for receiver ${receiverId.toString()}:`);
-    for (const [socketId, socket] of receiverSockets) {
+    console.log(`🔍 Checking active chat for receiver ${receiverId.toString()}:`);
+    console.log(`   activeChat in Redis: ${activeChat}`);
+    if (isReceiverViewingChat) {
       console.log(
-        `   Socket ${socketId}: userId=${socket.userId}, activeChat=${socket.activeChat}`
+        `✅ MATCH: User ${receiverId} is viewing chat with ${senderId} - NOT incrementing unread`
       );
-      if (
-        socket.userId === receiverId.toString() &&
-        socket.activeChat === senderId.toString()
-      ) {
-        isReceiverViewingChat = true;
-        console.log(
-          `✅ MATCH: User ${receiverId} is viewing chat with ${senderId} - NOT incrementing unread`
-        );
-        break;
-      }
     }
     
-    // Only increment unread count if user is NOT viewing the chat
     
     if (!isReceiverViewingChat) {
       io.to(receiverId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
