@@ -181,37 +181,61 @@ const sendMessage = async (req, res) => {
       content,
       image: imageUrl,
     });
-
+    // Create the message data for emitting the event
     const messageData = {
       ...newMessage.toObject(),
       timestamp: new Date(),
     };
+    // Emit the new message event to both sender and receiver rooms
     io.to(receiverId.toString()).emit(SOCKET_EVENTS.NEW_MESSAGE, messageData);
     io.to(senderId.toString()).emit(SOCKET_EVENTS.NEW_MESSAGE, messageData);
     console.log("Emitted newMessage to rooms:", receiverId, senderId);
     
     console.log("Saved last message in Redis for user:", receiverId);
     
-    // ⭐ SMART UNREAD LOGIC: Check if receiver is actively viewing this chat (via Redis)
+    //  Check if receiver is actively viewing this chat
     const activeChat = await redisClient.get(`user:${receiverId}:activeChat`);
     const isReceiverViewingChat = activeChat === senderId.toString();
     
-    console.log(`🔍 Checking active chat for receiver ${receiverId.toString()}:`);
+    console.log(` Checking active chat for receiver ${receiverId.toString()}:`);
     console.log(`   activeChat in Redis: ${activeChat}`);
     if (isReceiverViewingChat) {
       console.log(
-        `✅ MATCH: User ${receiverId} is viewing chat with ${senderId} - NOT incrementing unread`
+        ` MATCH: User ${receiverId} is viewing chat with ${senderId} - NOT incrementing unread`
       );
     }
     
     
+    const lastMessageTimestamp = new Date().toISOString();
+
+    io.to(receiverId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
+      friendId: senderId.toString(),
+      content: content || "",
+      image: imageUrl || "",
+      timestamp: lastMessageTimestamp,
+      isCurrentlyViewing: isReceiverViewingChat,
+    });
+
+    // Sender also needs chat-list last message updates in real-time.
+    io.to(senderId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
+      friendId: receiverId.toString(),
+      content: content || "",
+      image: imageUrl || "",
+      timestamp: lastMessageTimestamp,
+      isCurrentlyViewing: true,
+    });
+
     if (!isReceiverViewingChat) {
-      io.to(receiverId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
-        friendId: senderId.toString(),
-        content: content || "",
-        image: imageUrl || "",
-        timestamp: new Date().toISOString(),
-      });
+
+      
+      // HGET key field
+      /* i store  unreadcountkey --> {
+        senderid  unreadcountvalue
+     } */
+    // how to get ?
+    // unreadcountkey senderid --> then we get that senderid send the messages
+  
+
       const unreadCountKey = `user:${receiverId}:unreadCounts`;
       const currentUnreadCount = await redisClient.hGet(
         unreadCountKey,
@@ -232,20 +256,24 @@ const sendMessage = async (req, res) => {
       console.log(`⏭️ Skipped increment - receiver is viewing the chat`);
     }
 
-    const receiverLastMessageKey = `user:${receiverId}:lastMessageFrom:${senderId}`;
-    await redisClient.hSet(receiverLastMessageKey, {
+    const serializedLastMessage = JSON.stringify({
       content: content || "",
       image: imageUrl || "",
-      timestamp: new Date().toISOString(),
+      timestamp: lastMessageTimestamp,
     });
 
+    await redisClient.hSet(
+      `lastMessage:${receiverId.toString()}`,
+      senderId.toString(),
+      serializedLastMessage
+    );
+
     // Persist for sender as well so chat list survives refresh for both users.
-    const senderLastMessageKey = `user:${senderId}:lastMessageFrom:${receiverId}`;
-    await redisClient.hSet(senderLastMessageKey, {
-      content: content || "",
-      image: imageUrl || "",
-      timestamp: new Date().toISOString(),
-    });
+    await redisClient.hSet(
+      `lastMessage:${senderId.toString()}`,
+      receiverId.toString(),
+      serializedLastMessage
+    );
 
 
     console.log(
@@ -527,17 +555,16 @@ const clearChat = async (req, res) => {
       isCurrentlyViewing: true,
     });
 
-// i want to chnaged the last message to empty in redis as well when chat is cleared
-    const lastMessageKeyFriend = `user:${friendId}:lastMessageFrom:${userId}`;
-    await redisClient.del(lastMessageKeyFriend);
-    await redisClient.hDel(`user:${friendId}:unreadCounts`, userId.toString());
-    const lastMessageKey = `user:${userId}:lastMessageFrom:${friendId}`;
-    await redisClient.del(lastMessageKey);
+    const pipeline = redisClient.multi();
 
+
+    pipeline.hDel(`lastMessage:${friendId.toString()}`, userId.toString());
+    pipeline.hDel(`user:${friendId}:unreadCounts`, userId.toString());
+    pipeline.hDel(`lastMessage:${userId.toString()}`, friendId.toString());    
+    pipeline.hDel(`user:${userId}:unreadCounts`, friendId.toString());
+
+    await pipeline.exec();
     
-    await redisClient.hDel(`user:${userId}:unreadCounts`, friendId.toString());
-
-    console.log("Chat cleared and users notified");
     return res.status(200).json({
       success: true,
       message: "Chat cleared successfully",
@@ -568,17 +595,25 @@ const getLastMessage = async (req, res) => {
     const allCounts = await redisClient.hGetAll(unreadCountKey);
 
     const allLastMessages = {};
-    for (const friendObjectId of user.friends || []) {
-      const friendId = friendObjectId.toString();
-      const lastMessageKey = `user:${userId}:lastMessageFrom:${friendId}`;
-      const lastMessage = await redisClient.hGetAll(lastMessageKey);
-      if (lastMessage && Object.keys(lastMessage).length > 0) {
-        allLastMessages[friendId] = lastMessage;
+    const rawLastMessages = await redisClient.hGetAll(`lastMessage:${userId.toString()}`);
+
+    for (const [friendId, serializedMessage] of Object.entries(rawLastMessages || {})) {
+      try {
+        const parsed = JSON.parse(serializedMessage);
+        if (parsed && typeof parsed === "object") {
+          allLastMessages[friendId] = {
+            content: parsed.content || "",
+            image: parsed.image || "",
+            timestamp: parsed.timestamp || null,
+          };
+        }
+      } catch (parseError) {
+        console.error(`Failed to parse lastMessage cache for friend ${friendId}:`, parseError);
       }
     }
 
     console.log("All last messages fetched:", allLastMessages);
-
+    
     // Convert string counts to integers
     const unreadCounts = {};
     for (const [friendId, countStr] of Object.entries(allCounts)) {

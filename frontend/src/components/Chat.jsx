@@ -249,17 +249,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
 
 
 
-  // Listen for chat cleared event
   useEffect(() => {
-    const handleChatCleared = (data) => {
-      console.log("Chat cleared:", data);
-      if(data.friendId.toString() === userId.toString()) {
-        setMessages([]);
-        saveCachedMessages(cacheKey, []);
-        toast.info("Chat has been cleared");
-      }
-    };
-
     const handleMessageDeleted = (data) => {
       console.log("Message deleted:", data);
       setMessages((prev) => {
@@ -281,12 +271,10 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
       });
     };
 
-    socket.on(SOCKET_EVENTS.CHAT_CLEARED, handleChatCleared);
     socket.on(SOCKET_EVENTS.MESSAGE_DELETED, handleMessageDeleted);
     socket.on(SOCKET_EVENTS.MESSAGES_READ, handleMessagesRead);
 
     return () => {
-      socket.off(SOCKET_EVENTS.CHAT_CLEARED, handleChatCleared);
       socket.off(SOCKET_EVENTS.MESSAGE_DELETED, handleMessageDeleted);
       socket.off(SOCKET_EVENTS.MESSAGES_READ, handleMessagesRead);
     };

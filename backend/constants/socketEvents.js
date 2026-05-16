@@ -9,7 +9,6 @@ export const SOCKET_EVENTS = {
   UPDATE_LAST_MESSAGE: "updatelastmessage",
   MESSAGES_READ: "messagesRead",
   MESSAGE_DELETED: "messageDeleted",
-  CHAT_CLEARED: "chatCleared",
 
   FRIEND_DELETED: "friendDeleted",
   FRIEND_ADDED: "friendAdded",

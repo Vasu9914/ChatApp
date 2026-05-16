@@ -81,7 +81,6 @@ export const SOCKET_EVENTS = {
   USER_UNBLOCKED: "userUnblocked",
   PASSWORD_RESET: "passwordReset",
   FORCE_LOGOUT: "forceLogout",
-  CHAT_CLEARED: "chatCleared",
   MESSAGES_READ: "messagesRead",
 };
 
