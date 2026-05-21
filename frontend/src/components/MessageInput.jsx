@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { sendMessage } from "../api/messagesApi.js";
 import { toast } from "react-toastify";
 
@@ -6,6 +6,12 @@ export default function MessageInput({ friendId, userId, setMessages }) {
   const [content, setContent] = useState("");
   const [sending, setSending] = useState(false);
   const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!sending) {
+      inputRef.current?.focus();
+    }
+  }, [sending]);
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -25,7 +31,6 @@ export default function MessageInput({ friendId, userId, setMessages }) {
 
       if (response.success) {
         setContent("");
-        inputRef.current?.focus();
       }
     } catch (error) {
       console.error("Error sending message:", error);

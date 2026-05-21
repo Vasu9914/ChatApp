@@ -1,19 +1,31 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, forwardRef } from "react";
 
-export default function MessageList({ messages, userId, onDelete }) {
+const MessageList = forwardRef(function MessageList({ messages, userId, onDelete, onLoadMore, loadingOlder }, ref) {
   const messagesEndRef = useRef(null);
   const [openMenuId, setOpenMenuId] = useState(null);
+  const containerRef = ref || useRef(null);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  // Note: scrolling is controlled by parent (Chat) to allow preserving
+  // scroll position when prepending older messages. This component only
+  // notifies parent via `onLoadMore` when the user scrolls to the top.
+
+  const handleScroll = (e) => {
+    const el = e.target;
+    if (el.scrollTop <= 50 && typeof onLoadMore === "function" && !loadingOlder) {
+      onLoadMore();
+    }
   };
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
-
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-2 bg-gradient-to-b from-gray-50 to-white">
+    <div ref={containerRef} onScroll={handleScroll} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-2 bg-gradient-to-b from-gray-50 to-white">
+      {loadingOlder && (
+        <div className="sticky top-0 z-10 flex justify-center py-2">
+          <div className="rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-gray-600 shadow-sm border border-gray-200">
+            Loading older messages...
+          </div>
+        </div>
+      )}
+
       {messages.length === 0 ? (
         <div className="flex items-center justify-center h-full">
           <div className="text-center">
@@ -22,9 +34,9 @@ export default function MessageList({ messages, userId, onDelete }) {
           </div>
         </div>
       ) : (
-        messages.map((message,index) => (
+        messages.map((message) => (
           <div
-            key={index}
+            key={message._id}
             className={`flex gap-2 group ${
               message.sender === userId ? "justify-end" : "justify-start"
             }`}
@@ -102,4 +114,6 @@ export default function MessageList({ messages, userId, onDelete }) {
       <div ref={messagesEndRef} />
     </div>
   );
-}
+});
+
+export default MessageList;

@@ -353,7 +353,7 @@ const Dashboard = () => {
                   }`}
                   onClick={() => {
                     setSelectedFriend(friend);
-                    resetUnreadCount(friend._id); // Reset unread count when chat is opened
+                    resetUnreadCount(friend._id, 0); // Reset unread count when chat is opened
                   }}
                 >
                   <div className="relative">
@@ -398,7 +398,7 @@ const Dashboard = () => {
                       }`}
                     >
                       {friend.lastMessage 
-                        ? (friend.lastMessage.content || 'Image')
+                        ? (friend.lastMessage.content || 'No messages yet')
                         : 'No messages yet'
                       }
                     </p>

@@ -5,12 +5,41 @@ step1 : delete the message
     await messageModel.findByIdAndDelete(messageId)
 step 2: update redis
     get the lase message details before delete to update redis
+    function LAST(senderid,friendid)
     const lastMessage = await messageModel.findOne({
       $or: [
-        { sender: senderId, receiver: friendId },
-        { sender: friendId, receiver: senderId }
+        { sender: senderId, receiver: friendId , deleteBysender:False},
+        { sender: friendId, receiver: senderId , deletedByReceiver:False}
       ]
     }).sort({ timestamp: -1 });
-step3 : update the redis with new last message
-step4 :  emit the socket event to update last message for both sender and receiver
+
+    LAST(userid, receiveid) --> this find the last message of the sender 
+    this step2 for the receivver also thats why we make the common function
+    LAST(receiverid,senderid) --> thihs find the last bvisible message 
+
+send the socket event 
+{
+  friendid,
+  content,
+  image,
+  timestamp,
+  iscurrentviewying, --> this help to increment the unreadcount
+  unreadcount --> this is actual unreadcount
+}
+
+
+user:{friendid}:chat ---> Fid
+
+if(FId===myid) {
+  update the lastmesagge 
+  user:receriverd :lastmessge   senderid   lastmesagge
+  user:sender:lastmessge  receiveid  lastmesagge
+}else{
+  update the lastmessage + unreadcount
+}
+
+here i send the socket event 
+for the sender and the reveiver 
+
+
 

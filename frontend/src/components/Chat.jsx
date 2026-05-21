@@ -69,9 +69,13 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
   const [showOptions, setShowOptions] = useState(false);
   const optionsRef = useRef(null);
   const cacheKey = userId && friendId ? getCacheKey(userId, friendId) : null;
+  const messagesContainerRef = useRef(null);
+  const [page, setPage] = useState(0);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [noMoreOlder, setNoMoreOlder] = useState(false);
 
   // Get friend info
-  const friend = typeof friendData === 'object' && friendData._id ? friendData : {};
+  const friend = typeof friendData === "object" && friendData._id ? friendData : {};
   const friendName = friend.name || "User";
   const isOnline = friend.isOnline === true || friend.isOnline === "true";
   const parsedLastSeen = friend.lastSeen ? new Date(friend.lastSeen) : null;
@@ -87,6 +91,8 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
     if (cachedMessages) {
       setMessages(cachedMessages);
       setLoading(false);
+      setPage(1);
+      setNoMoreOlder((cachedMessages || []).length < 50);
     }
 
     // User is now viewing this chat
@@ -102,11 +108,13 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
       }
 
       try {
-        const response = await getMessages(friendId, 0, 50);
+        const response = await getMessages(friendId, 1, 50);
         if (response.success) {
           const latestMessages = response.messages || [];
           setMessages(latestMessages);
           saveCachedMessages(cacheKey, latestMessages);
+          setPage(1);
+          setNoMoreOlder((response.messages || []).length < 50);
         }
       } catch (error) {
         console.error("Error fetching messages:", error);
@@ -129,16 +137,33 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
     };
   }, [cacheKey, friendId, userId]);
 
-   const handleClearChat = async () => {
+  const handleClearChat = async () => {
 
     setClearing(true);
     try {
       const response = await API.message.clearChat(friendId);
       setMessages([]);
       saveCachedMessages(cacheKey, []);
+      // Update friend list using previous state (friendData prop is a single object)
+      setFriendData((prev) =>
+        prev.map((f) =>
+          f._id === friendId
+            ? {
+                ...f,
+                lastMessage: {
+                  content: "",
+                  image: "",
+                  timestamp: Date.now(),
+                },
+                unreadCount: 0,
+              }
+            : f
+        )
+      );
+      console.log("Chat cleared successfully:", response);
     } catch (error) {
       console.error("Error clearing chat:", error);
-        
+
     } finally {
       setClearing(false);
     }
@@ -146,27 +171,64 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
 
   const handleDelete = async (messageId) => {
     try {
-         await API.message.deleteMessage(messageId);
-        setMessages((prev) => {
-          const updatedMessages = prev.filter((msg) => msg._id !== messageId);
-          saveCachedMessages(cacheKey, updatedMessages);
-          return updatedMessages;
-        });
+      await API.message.deleteMessage(messageId);
+      setMessages((prev) => {
+        const updatedMessages = prev.filter((msg) => msg._id !== messageId);
+        saveCachedMessages(cacheKey, updatedMessages);
+        return updatedMessages;
+      });
     } catch (error) {
-        console.error("Error deleting message:", error);
+      console.error("Error deleting message:", error);
     }
   }
+
+  // Load older messages (pagination) when scrolling to top
+  const loadOlderMessages = async () => {
+    if (!friendId || loadingOlder || noMoreOlder) return;
+    setLoadingOlder(true);
+    try {
+      const container = messagesContainerRef.current;
+      const prevScrollHeight = container ? container.scrollHeight : null;
+      const nextPage = page + 1;
+      const response = await getMessages(friendId, nextPage, 50);
+      if (response && response.success) {
+        const older = response.messages || [];
+        if (older.length === 0) {
+          setNoMoreOlder(true);
+        } else {
+          setMessages((prev) => {
+            const merged = [...older, ...prev];
+            saveCachedMessages(cacheKey, merged);
+            return merged;
+          });
+          setPage(nextPage);
+
+          // preserve scroll position after prepend
+          requestAnimationFrame(() => {
+            if (container && prevScrollHeight != null) {
+              const newScrollHeight = container.scrollHeight;
+              container.scrollTop = newScrollHeight - prevScrollHeight;
+            }
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Error loading older messages:', err);
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   const handleBlockUser = async () => {
     try {
       const response = await API.friend.blockFriend(friendId);
       console.log("Block user response:", response);
-      
+
       if (response.success && response.user) {
         // Update userData with the complete user object from backend
         setUserData(response.user);
         // Update friendData by removing the blocked user
-        setFriendData((prevFriends) => 
+        setFriendData((prevFriends) =>
           prevFriends.filter(f => f._id !== friendId)
         );
         // Close the chat window
@@ -183,7 +245,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
     try {
       const response = await API.friend.deleteFriend(friendId);
       console.log("Delete friend response:", response);
-      
+
       if (response.success) {
         // Update userData with the complete user object from backend
         setUserData((prev) => ({
@@ -191,10 +253,10 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
           friends: prev.friends.filter((id) => id !== friendId),
         }));
         // Update friendData by removing the deleted friend
-        setFriendData((prevFriends) => 
+        setFriendData((prevFriends) =>
           prevFriends.filter(f => f._id !== friendId)
         );
-        
+
         // Close the chat window
         if (onBlockUser) {
           onBlockUser();
@@ -210,13 +272,13 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
   useEffect(() => {
     const handleNewMessage = async (messageData) => {
       console.log("New message received:", messageData);
-      
+
       // Only add message if it's between the current user and selected friend
       if (messageData.sender.toString() !== friendId && messageData.receiver.toString() !== friendId) {
         console.log("Message is not for this chat, ignoring");
         return;
       }
-      
+
       //  If message is from friend and chat is open, mark as READ
       if (messageData.sender !== userId) {
         console.log(`📨 Message from friend - marking as read`);
@@ -227,13 +289,20 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
           console.error("Error marking as read:", error);
         }
       }
-      
+
       setMessages((prev) => {
         if (prev.some(msg => msg._id === messageData._id)) {
-          return prev; 
+          return prev;
         }
         const updatedMessages = [...prev, messageData];
         saveCachedMessages(cacheKey, updatedMessages);
+
+        // scroll to bottom so the user sees the new message
+        requestAnimationFrame(() => {
+          const container = messagesContainerRef.current;
+          if (container) container.scrollTop = container.scrollHeight;
+        });
+
         return updatedMessages;
       });
     };
@@ -311,7 +380,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 flex-1">
             {/* Mobile Back Button */}
-            <button 
+            <button
               onClick={onBack}
               className="md:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-full transition-colors flex-shrink-0"
               aria-label="Back to friends list"
@@ -385,7 +454,7 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
                   }}
                   className="w-full text-left px-4 py-2 hover:bg-gray-100 text-orange-600 hover:text-orange-700 transition text-sm font-medium"
                 >
-                   Delete Friend
+                  Delete Friend
                 </button>
                 <div className="border-t border-gray-200"></div>
                 <button
@@ -395,16 +464,23 @@ export default function Chat({ friendId, userId, friendData, onBlockUser, onBack
                   }}
                   className="w-full text-left px-4 py-2 hover:bg-gray-100 text-red-700 hover:text-red-800 transition text-sm font-medium"
                 >
-                   Block User
+                  Block User
                 </button>
               </div>
             )}
           </div>
         </div>
       </div>
-      
+
       {/* Messages and Input */}
-      <MessageList messages={messages} userId={userId} onDelete={handleDelete} />
+      <MessageList
+        ref={messagesContainerRef}
+        messages={messages}
+        userId={userId}
+        onDelete={handleDelete}
+        onLoadMore={loadOlderMessages}
+        loadingOlder={loadingOlder}
+      />
       <MessageInput friendId={friendId} userId={userId} setMessages={setMessages} />
     </div>
   );

@@ -16,10 +16,3 @@ step 3: update redis
     await redisClient.hDel(`user:${userId.toString()}:unreadCounts`, friendId.toString());
     await redisClient.hDel(`lastMessage:${userId.toString()}`, friendId.toString());
 
-      io.to(receiverId).emit(SOCKET_EVENTS.MESSAGE_DELETED, {
-      messageId,
-      sender: deletedMessage.sender,
-      receiver: deletedMessage.receiver,
-    });
-
-emit the socker event for the sender to update lastmessage    

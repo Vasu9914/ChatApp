@@ -89,13 +89,13 @@ const UserContextProvider = ({ children }) => {
   };
 
   // Function to reset unread count when chat is opened
-  const resetUnreadCount = (friendId) => {
+  const resetUnreadCount = (friendId, unreadCount = 0) => {
     setFriendData((prevFriends) =>
       prevFriends.map((friend) => {
         if (friend._id === friendId) {
           return {
             ...friend,
-            unreadCount: 0,
+            unreadCount,
           };
         }
         return friend;
@@ -169,6 +169,13 @@ const UserContextProvider = ({ children }) => {
         return prevFriends.map((friend) => {
           if (friend._id === data.friendId) {
             console.log("Updating lastMessage for friend:", friend.name);
+            const nextUnreadCount =
+              typeof data.unreadCount === "number"
+                ? data.unreadCount
+                : data.isCurrentlyViewing
+                  ? 0
+                  : (friend.unreadCount || 0) + 1;
+
             return {
               ...friend,
               lastMessage: {
@@ -176,8 +183,7 @@ const UserContextProvider = ({ children }) => {
                 image: data.image || "",
                 timestamp: data.timestamp || new Date().toISOString(),
               },
-              // Only increment unread count if user is not currently viewing this chat
-              unreadCount: data.isCurrentlyViewing ? 0 : (friend.unreadCount || 0) + 1,
+              unreadCount: nextUnreadCount,
             };
           }
           return friend;
