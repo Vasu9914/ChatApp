@@ -1,0 +1,46 @@
+diffret key we store in redis for unread counts
+
+for unreadcount
+user:receiverId:unreadCounts --> {
+  senderId1: count,
+  senderId2: count
+}
+for get value of senderId1
+HGET user:receiverId:unreadCounts senderId1
+redisClient.hGet(`user:${receiverId}:unreadCounts`, senderId.toString())
+
+for set value of senderId1
+HSET user:receiverId:unreadCounts senderId1 count
+
+
+-------------------------------------------------------
+
+for active chat
+user:receiverId:activeChat --> senderId
+
+for get active chat
+GET user:receiverId:activeChat
+for set active chat
+SET user:receiverId:activeChat senderId
+
+
+--------------------------------------------------------
+for last message
+user:receiverId:lastMessage --> {
+  senderId1: {content, timestamp},
+  senderId2: {content, timestamp}
+}
+user:senderId:lastMessage --> {
+  receiverId1: {content, timestamp},
+  receiverId2: {content, timestamp}
+}
+
+for get last message
+HGETALL user:receiverId:lastMessage
+for get specific last message with senderId
+HGET user:receiverId:lastMessage senderId
+for set last message
+HSET user:receiverId:lastMessage senderId json_value  
+
+
+

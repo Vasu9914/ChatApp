@@ -1,0 +1,16 @@
+data : message id 
+senderid = req.user.id
+
+step1 : delete the message
+    await messageModel.findByIdAndDelete(messageId)
+step 2: update redis
+    get the lase message details before delete to update redis
+    const lastMessage = await messageModel.findOne({
+      $or: [
+        { sender: senderId, receiver: friendId },
+        { sender: friendId, receiver: senderId }
+      ]
+    }).sort({ timestamp: -1 });
+step3 : update the redis with new last message
+step4 :  emit the socket event to update last message for both sender and receiver
+

@@ -1,0 +1,25 @@
+data : friendid
+senderid = req.user.id
+
+step 1: check reciver and all thing and check both friend
+step 2: delete chat -> only one sidede
+    await messageModel.updateMany(
+      { sender: userId, receiver: friendId },
+      { $set: { deletedBySender: true } }
+    );
+    await messageModel.updateMany(
+      { sender: friendId, receiver: userId },
+      { $set: { deletedByReceiver: true } }
+    );
+step 3: update redis
+    remove the unreadcount and active chat and last message for this chat
+    await redisClient.hDel(`user:${userId.toString()}:unreadCounts`, friendId.toString());
+    await redisClient.hDel(`lastMessage:${userId.toString()}`, friendId.toString());
+
+      io.to(receiverId).emit(SOCKET_EVENTS.MESSAGE_DELETED, {
+      messageId,
+      sender: deletedMessage.sender,
+      receiver: deletedMessage.receiver,
+    });
+
+emit the socker event for the sender to update lastmessage    

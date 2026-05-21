@@ -522,13 +522,6 @@ const clearChat = async (req, res) => {
     
     console.log("Clearing chat between user:", userId, "and friend:", friendId);
     const io = req.app.get("io");
-    // Delete all messages between the user and the friend
-    // await messageModel.deleteMany({
-    //   $or: [
-    //     { sender: userId, receiver: friendId },
-    //     { sender: friendId, receiver: userId },
-    //   ],
-    // });
     await messageModel.updateMany(
       { sender: userId, receiver: friendId },
       { $set: { deletedBySender: true } }
@@ -538,15 +531,8 @@ const clearChat = async (req, res) => {
       { $set: { deletedByReceiver: true } }
     );
       
-    io.to(friendId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
-    friendId: userId.toString(), // Add the sender ID as friendId
-    content: "No messages yet",
-    image: "",
-    timestamp: new Date().toISOString(),
-    isCurrentlyViewing: true,
-    });
 
-    //this same apply to the sender as well
+    
     io.to(userId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
       friendId: friendId.toString(), // Add the sender ID as friendId
       content: "No messages yet",
@@ -555,16 +541,11 @@ const clearChat = async (req, res) => {
       isCurrentlyViewing: true,
     });
 
-    const pipeline = redisClient.multi();
 
+    redisClient.hDel(`user:${userId}:unreadCounts`, friendId.toString());
+    redisClient.hDel(`lastMessage:${userId.toString()}`, friendId.toString());
 
-    pipeline.hDel(`lastMessage:${friendId.toString()}`, userId.toString());
-    pipeline.hDel(`user:${friendId}:unreadCounts`, userId.toString());
-    pipeline.hDel(`lastMessage:${userId.toString()}`, friendId.toString());    
-    pipeline.hDel(`user:${userId}:unreadCounts`, friendId.toString());
-
-    await pipeline.exec();
-    
+  
     return res.status(200).json({
       success: true,
       message: "Chat cleared successfully",

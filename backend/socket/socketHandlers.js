@@ -110,7 +110,6 @@ const handleDisconnect = (socket, io) => async (reason) => {
     await setOnlineStatus(socket.userId, false);
     await broadcastStatusToFriends(io, socket.userId, false);
     console.log(`User ${socket.userId} disconnected and went offline`);
-
     socket.userId = null;
   }
   if (process.env.NODE_ENV !== "production") {
@@ -137,3 +136,25 @@ export const registerSocketHandlers = (io) => {
     socket.on("disconnect", handleDisconnect(socket, io));
   });
 };
+
+// all function names
+const SOCKET_HANDLERS = {
+  JOIN_CHAT_ROOM: handleJoinChatRoom,
+  LEAVE_CHAT_ROOM: handleLeaveChatRoom,
+  JOIN_ROOM: handleJoinRoom,
+  LEAVE_ROOM: handleLeaveRoom,
+  DISCONNECT: handleDisconnect
+};
+
+// user:id:online => { isOnline: true/false, lastSeen: timestamp }
+// on the online , setOnlineStaus() when we join the room
+// socker.join(userid) and then chnaged the statusonline and emit brodcast to friends using the roomid
+// so that friend update the status .
+// io.to(roomId).emit(SOCKET_EVENTS.STATUS_CHANGED, { userId, isOnline, lastSeen }) friend update the status in the frontend when receive this event
+// and set socket.userId = userId when join the room and set it to null when leave the room or disconnect so that we can access userId in disconnect handler and set the status to offline when disconnect
+
+// on join the chatroom --> get roomid and socket.join(roomId) and store active chat in redis for efficient lookup
+// also we set the active chat in redis with a key like user:{userId}:activeChat => friendId so that when we receive a message we can check if the receiver is currently viewing the chat with the sender and if yes then we can mark the message as read
+// on leave the chatroom --> get roomid and socket.leave(roomId) and remove active chat from redis
+
+// on disconnect --> if socket.userId exists, set status to offline and broadcast to friends and set socket.userId to null

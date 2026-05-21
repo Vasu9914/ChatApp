@@ -35,7 +35,7 @@ app.use(cors({
 }));
 app.use(express.json());
 
-app.set("io", io);
+app.set("io", io); // this is set so that we accress serversocket instance in controllers using req.app.get("io")
 app.use("/api/user", userRouter);
 app.use("/api/messages", messageRouter);
 app.use("/api/otp", otpRouter);

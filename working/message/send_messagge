@@ -1,0 +1,57 @@
+send message step:
+
+data :  const { receiverId, content } = req.body || {};
+sendeid : const senderId = req.user.id;
+
+1.validate the request body , senderId, receiverId 
+2.check sender exist
+3.check the receiver exist
+4. check both sender and receiver are friends
+5. check if sender is blocked by receiver or receiver is blocked by sender
+6. here check content or image anyone present . if image then upload image to cloudinary and get the url
+7. create message in database
+8. now  check if receiver is currently viewing the chat with sender or not
+fetch from redis active chat key : GET user:receiverId:activeChat --> this fetch reveiver's active chat id
+9. if active chat id is same as senderId then set isCurrentlyViewing to true else false
+10. if not currently viewing then increment unread count a in redis for receiverId 
+get the old unread count : GET user:receiverId:unreadCount , senderId --> this fetches the old unread count for senderId in receiverId's context
+then set the new unread count : SET user:receiverId:unreadCount:senderId newUnreadCount --> this sets the new unread count for senderId in receiverId's context
+11. emit the message to receiver using socket.io
+12.update the last message and timestamp in the friends list for both sender and receiver in redis
+ex: SET lastMessage:receiveid  , senderid - {serlizemessage}
+13. return the created message in response
+
+
+<!--for the update the last message in socker event-->
+io.to(receiverId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
+      friendId: senderId.toString(),
+      content: content || "",
+      image: imageUrl || "",
+      timestamp: lastMessageTimestamp,  this to update the last message timestamp in real-time in friend list
+      isCurrentlyViewing: isReceiverViewingChat, --> this for receiver
+    });
+
+    // Sender also needs chat-list last message updates in real-time.
+    io.to(senderId.toString()).emit(SOCKET_EVENTS.UPDATE_LAST_MESSAGE, {
+      friendId: receiverId.toString(),
+      content: content || "",
+      image: imageUrl || "",
+      timestamp: lastMessageTimestamp,
+        isCurrentlyViewing: true, -->sender always view chat
+    });
+
+
+<!-- for last message -->
+    const serializedLastMessage = JSON.stringify({
+      content: content || "",
+      image: imageUrl || "",
+      timestamp: lastMessageTimestamp,
+    });
+
+<!-- this send with the message data  --> newmessage event
+const messageData = {
+      ...newMessage.toObject(),
+      timestamp: new Date(),
+};
+
+
