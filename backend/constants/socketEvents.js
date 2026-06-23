@@ -16,6 +16,7 @@ export const SOCKET_EVENTS = {
   FRIEND_REQUEST_SENT: "friendRequestSent",
   FRIEND_REQUEST_ACCEPTED: "friendRequestAccepted",
   FRIEND_REQUEST_REJECTED: "friendRequestRejected",
+  FRIEND_REQUEST_CANCELLED: "friendRequestCancelled",
   NEW_FRIEND_ADDED: "newFriendAdded",
 
   USER_BLOCKED: "userBlocked",

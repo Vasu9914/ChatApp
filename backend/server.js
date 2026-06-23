@@ -1,17 +1,20 @@
 import dotenv from "dotenv";
 dotenv.config();  
 
+import cors from "cors";
 import express from "express";
 import { createServer } from "http";
 import { Server } from "socket.io";
-import cors from "cors";
-import connectDB from "./config/connectDb.js";
-import userRouter from "./routes/userRoute.js";
-import messageRouter from "./routes/messageRoute.js";
-import { redisClient } from "./config/redisClient.js";
 import connectCloudinary from "./config/cloudinary.js";
-import otpRouter from "./routes/otpRoute.js";
+import connectDB from "./config/connectDb.js";
 import { setIO } from "./config/socket.js";
+import authRoutes from "./routes/authRoute.js";
+import blockRoutes from "./routes/blockRoutes.js";
+import friendRoutes from "./routes/friendRoute.js";
+import statusRoutes from "./routes/statusRoutes.js";
+import userRoutes from "./routes/userRoute.js";
+import messageRouter from "./routes/messageRoute.js";
+import otpRouter from "./routes/otpRoute.js";
 import { registerSocketHandlers } from "./socket/socketHandlers.js";
 connectDB();
 connectCloudinary();
@@ -36,9 +39,15 @@ app.use(cors({
 app.use(express.json());
 
 app.set("io", io); // this is set so that we accress serversocket instance in controllers using req.app.get("io")
-app.use("/api/user", userRouter);
+// app.use("/api/user", userRouter);
 app.use("/api/messages", messageRouter);
 app.use("/api/otp", otpRouter);
+// app.use("/api/auth", AuthRouter);
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/friends", friendRoutes);
+app.use("/api/block", blockRoutes);
+app.use("/api/status", statusRoutes);
 app.get("/", (req, res) => {
   res.json({ message: "Chat App Backend API" });
 });

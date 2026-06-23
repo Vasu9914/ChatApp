@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { getUserData as getUserDataAPI } from "../api/authApi";
+import { getUserData as getUserDataAPI } from "../api/userApi.js";
 import { getLastMessage } from "../api/messagesApi.js";
 import socket from "../services/socket.js";
 import { GlobalContext } from "./GlobalContext";
@@ -208,6 +208,17 @@ const UserContextProvider = ({ children }) => {
       toast.info("Your friend request was declined");
     });
 
+    // Handle friend request cancellations (sender withdrew request)
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_CANCELLED, (data) => {
+      // Remove from pendingRequests if present
+      setUserData((prev) => ({
+        ...prev,
+        pendingRequests: (prev.pendingRequests || []).filter(req => req._id !== data.friendId)
+      }));
+
+      toast.info('A friend request was cancelled');
+    });
+
     // Handle incoming friend requests
     socket.on(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED, (data) => {
       
@@ -309,6 +320,7 @@ const UserContextProvider = ({ children }) => {
       socket.off(SOCKET_EVENTS.FORCE_LOGOUT);
       socket.off(SOCKET_EVENTS.UPDATE_LAST_MESSAGE);
       socket.off(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_CANCELLED);
       socket.off(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED);
       socket.off(SOCKET_EVENTS.FRIEND_REQUEST_SENT);
     };

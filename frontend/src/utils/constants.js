@@ -2,16 +2,32 @@
 
 // API Endpoints
 export const API_ENDPOINTS = {
-  USER: {
-    SIGNUP: "/api/user/signup",
-    LOGIN: "/api/user/login",
-    GET_USER_DATA: "/api/user/getUserData",
-    USER_LIST: "/api/user/userList",
-    UPDATE_PROFILE: "/api/user/updateprofile",
-    GET_FRIENDS: "/api/user/getFriends",
-    ADD_FRIEND: "/api/user/addFriend",
-    DELETE_FRIEND: "/api/user/deleteFriend",
-    CHANGE_ONLINE_STATUS: "/api/user/changeOnlineStatus",
+  AUTH: {
+    SIGNUP: "/api/auth/signup",
+    LOGIN: "/api/auth/login",
+  },
+  USERS: {
+    GET_USER_DATA: "/api/users/getUserData",
+    USER_LIST: "/api/users/userList",
+    UPDATE_PROFILE: "/api/users/updateprofile",
+  },
+  FRIENDS: {
+    GET_FRIENDS: "/api/friends",
+    ADD_FRIEND: "/api/friends/add",
+    DELETE_FRIEND: "/api/friends/remove",
+    GET_REQUESTS: "/api/friends/requests",
+    ACCEPT_REQUEST: "/api/friends/accept",
+    REJECT_REQUEST: "/api/friends/reject",
+    CANCEL_REQUEST: "/api/friends/cancel",
+  },
+  BLOCK: {
+    GET_BLOCKED_USERS: "/api/block",
+    BLOCK_USER: "/api/block",
+    UNBLOCK_USER: "/api/block",
+  },
+  STATUS: {
+    CHANGE_ONLINE_STATUS: "/api/status/online",
+    GET_ONLINE_STATUS: "/api/status/check",
   },
   MESSAGES: {
     GET_MESSAGES: "/api/messages",
@@ -77,6 +93,7 @@ export const SOCKET_EVENTS = {
   FRIEND_REQUEST_SENT: "friendRequestSent",
   FRIEND_REQUEST_ACCEPTED: "friendRequestAccepted",
   FRIEND_REQUEST_REJECTED: "friendRequestRejected",
+  FRIEND_REQUEST_CANCELLED: "friendRequestCancelled",
   USER_BLOCKED: "userBlocked",
   USER_UNBLOCKED: "userUnblocked",
   PASSWORD_RESET: "passwordReset",

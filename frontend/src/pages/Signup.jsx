@@ -3,7 +3,7 @@ import { useContext, useEffect, useState } from "react";
 import { AiFillEye, AiFillEyeInvisible } from "react-icons/ai";
 import { toast } from "react-toastify";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
-import { register } from "../api/authApi";
+import { register } from "../api/authApi.js";
 import { Link } from "react-router-dom";
 
 const Signup = () => {

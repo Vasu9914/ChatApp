@@ -8,8 +8,8 @@ const isAuthError = false;
 const isAuthEndpoint = (url = "") => {
   const normalizedUrl = url.split("?")[0];
   return (
-    normalizedUrl.includes("/api/user/login") ||
-    normalizedUrl.includes("/api/user/signup") ||
+    normalizedUrl.includes("/api/auth/login") ||
+    normalizedUrl.includes("/api/auth/signup") ||
     normalizedUrl.includes("/api/otp/forgot-password") ||
     normalizedUrl.includes("/api/otp/verify-otp") ||
     normalizedUrl.includes("/api/otp/reset-password")

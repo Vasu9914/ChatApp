@@ -150,7 +150,7 @@ const Login = asyncHandler(async (req, res) => {
       },
       process.env.JWT_SECRET
     );
-    console.log("User logged in successfully:", user);
+    
     res.status(200).json({
       success: true,
       message: "Login successful",
@@ -183,9 +183,6 @@ const getFriends = asyncHandler(async (req, res) => {
         message: "User not found",
       });
     }
-
-
-    
 
     res.status(200).json({
       success: true,
@@ -1033,6 +1030,92 @@ const rejectRequest = asyncHandler(async (req, res) => {
 }); 
 
 
+const cancelRequest = asyncHandler(async (req, res) => {
+  try {
+    const { friendId } = req.body || {};
+    const userId = req.user._id;
+
+    if (!friendId) {
+      return res.status(400).json({
+        success: false,
+        message: "Friend ID is required to cancel a friend request",
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(friendId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid friend ID format",
+      });
+    }
+
+    const user = await userModel.findById(userId);
+    const friend = await userModel.findById(friendId);
+
+    if (!user || !friend) {
+      return res.status(404).json({
+        success: false,
+        message: "User or friend not found",
+      });
+    }
+
+    // Ensure a sent request exists
+    if (!((user.sentRequests || []).map(String).includes(String(friendId)))) {
+      return res.status(400).json({
+        success: false,
+        message: "No sent friend request to cancel",
+      });
+    }
+
+    // Remove from sender's sentRequests and receiver's pendingRequests
+    user.sentRequests = (user.sentRequests || []).filter(id => id.toString() !== friendId.toString());
+    friend.pendingRequests = (friend.pendingRequests || []).filter(id => id.toString() !== userId.toString());
+
+    // Use transaction to ensure both saves succeed
+    const session = await mongoose.startSession();
+    session.startTransaction();
+    try {
+      await user.save({ session });
+      await friend.save({ session });
+      await session.commitTransaction();
+    } catch (error) {
+      await session.abortTransaction();
+      throw error;
+    }
+    session.endSession();
+
+    // Notify the receiver in real-time to remove the pending request
+    const io = req.app.get('io');
+    if (io) {
+      getIO().to(friendId.toString()).emit(SOCKET_EVENTS.FRIEND_REQUEST_CANCELLED, {
+        friendId: userId,
+        message: 'Friend request cancelled'
+      });
+    }
+
+    // Return updated user info (populated sentRequests)
+    const updatedUser = await userModel.findById(userId).populate([
+      { path: "friends", select: "name email avatar status" },
+      { path: "blockedUsers", select: "name email avatar status" },
+      { path: "pendingRequests", select: "name email avatar status" },
+      { path: "sentRequests", select: "name email avatar status" },
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: "Friend request cancelled successfully",
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error("Error cancelling friend request:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to cancel friend request",
+    });
+  }
+});
+
+
 const getAllRequests = asyncHandler(async (req, res) => {
 
   try {
@@ -1109,6 +1192,7 @@ export {
   getBlockedUsers,
   acceptRequest,
   rejectRequest,
+  cancelRequest,
   getAllRequests,
   getUserList
 };

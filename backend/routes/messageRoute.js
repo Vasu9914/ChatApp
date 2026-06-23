@@ -25,7 +25,7 @@ messageRouter.delete("/deletemessage", userAuth, deleteMessage);
 messageRouter.put("/editmessage", userAuth, editMessage);
 messageRouter.put("/markasread", userAuth, markMessagesAsRead);
 messageRouter.delete("/clearchat", userAuth, clearChat);
-messageRouter.post("/lastmessage", userAuth, getLastMessage);
+messageRouter.get("/lastmessage", userAuth, getLastMessage);
 
 
 export default messageRouter;

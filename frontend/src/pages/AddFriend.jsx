@@ -166,8 +166,23 @@ const AddFriend = () => {
                       onClick={() => handleSuggestionSelect(user.email)}
                       className="w-full text-left px-3 py-2 hover:bg-gray-50 border-b border-gray-100 last:border-b-0"
                     >
-                      <p className="text-sm font-medium text-gray-800">{user.name}</p>
-                      <p className="text-xs text-gray-500">{user.email}</p>
+                      <div className="flex items-center">
+                        {user.avatar ? (
+                          <img
+                            src={user.avatar}
+                            alt={user.name || user.email}
+                            className="w-8 h-8 rounded-full object-cover mr-3"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center mr-3 text-xs font-medium">
+                            {user.name ? user.name.charAt(0).toUpperCase() : "?"}
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-sm font-medium text-gray-800">{user.name}</p>
+                          <p className="text-xs text-gray-500">{user.email}</p>
+                        </div>
+                      </div>
                     </button>
                   ))}
                 </div>

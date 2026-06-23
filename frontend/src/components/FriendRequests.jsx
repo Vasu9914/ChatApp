@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { FriendRequestResponse } from "../api/friendApi.js";
+import { toast } from "react-toastify";
 import API from "../api/index.js";
 import { UserContext } from "../contexts/UserContext.jsx";
 import socket from "../services/socket.js";
@@ -154,18 +155,24 @@ const FriendRequests = () => {
       console.log("Friend request rejected - refetching sent requests");
       fetchRequests();
     };
+    const handleFriendRequestCancelled = () => {
+      console.log("Friend request cancelled - refetching requests");
+      fetchRequests();
+    };
     
     // Subscribe to socket events
     socket.on(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED, handleFriendRequestReceived);
     socket.on(SOCKET_EVENTS.FRIEND_REQUEST_SENT, handleFriendRequestSent);
     socket.on(SOCKET_EVENTS.FRIEND_REQUEST_ACCEPTED, handleFriendRequestAccepted);
     socket.on(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED, handleFriendRequestRejected);
+    socket.on(SOCKET_EVENTS.FRIEND_REQUEST_CANCELLED, handleFriendRequestCancelled);
     
     return () => {
       socket.off(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED, handleFriendRequestReceived);
       socket.off(SOCKET_EVENTS.FRIEND_REQUEST_SENT, handleFriendRequestSent);
       socket.off(SOCKET_EVENTS.FRIEND_REQUEST_ACCEPTED, handleFriendRequestAccepted);
       socket.off(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED, handleFriendRequestRejected);
+      socket.off(SOCKET_EVENTS.FRIEND_REQUEST_CANCELLED, handleFriendRequestCancelled);
     };
   }, [cacheKey, fetchRequests]);
 
@@ -220,6 +227,39 @@ const FriendRequests = () => {
       }
     } catch (error) {
       console.error("Error handling friend request:", error);
+    }
+  };
+
+  const cancelSentRequest = async (friendId) => {
+    try {
+      const response = await API.friend.cancelRequest(friendId);
+      if (response.success) {
+        toast.info('Friend request cancelled');
+
+        // Update UI: remove from sentRequests
+        setRequestsData((prev) => ({
+          ...prev,
+          sentRequests: prev.sentRequests.filter(request => request._id !== friendId)
+        }));
+
+        setRawRequestsData((prev) => {
+          const updated = {
+            ...prev,
+            sentRequests: prev.sentRequests.filter(request => request._id !== friendId)
+          };
+          saveCachedRequests(cacheKey, updated);
+          return updated;
+        });
+
+        // Update context user data if provided
+        if (response.user) {
+          setUserData(response.user);
+          setFriendData(response.user.friends || []);
+        }
+      }
+    } catch (error) {
+      console.error('Error cancelling sent request:', error);
+      toast.error('Failed to cancel request');
     }
   };
 
@@ -346,10 +386,19 @@ const FriendRequests = () => {
                   Request sent - waiting for response
                 </p>
               </div>
-              <div className="ml-2">
+              <div className="ml-2 flex items-center gap-2">
                 <span className="px-2 py-1 bg-yellow-200 text-yellow-800 text-xs rounded">
                   Pending
                 </span>
+                <button
+                  onClick={() => cancelSentRequest(request._id)}
+                  className="w-8 h-8 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors flex items-center justify-center"
+                  title="Cancel Request"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
             </div>
           ))

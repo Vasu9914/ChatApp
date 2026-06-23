@@ -1,27 +1,11 @@
 import axiosInstance from "./axiosInstance";
 export const login = async (credentials) => {
-  const response = await axiosInstance.post("/api/user/login", credentials);
+  const response = await axiosInstance.post("/api/auth/login", credentials);
   return response.data;
 };
 
 export const register = async (userInfo) => {
-  const response = await axiosInstance.post("/api/user/signup", userInfo);
-  return response.data;
-};
-
-export const getUserData = async () => {
-  const response = await axiosInstance.get("/api/user/getUserData");
-  return response.data;
-};
-
-export const updateProfile = async (formData) => {
-  const response = await axiosInstance.put(
-    "/api/user/updateprofile",
-    formData,
-    {
-      headers: { "Content-Type": "multipart/form-data" },
-    }
-  );
+  const response = await axiosInstance.post("/api/auth/signup", userInfo);
   return response.data;
 };
 
@@ -53,8 +37,6 @@ export const resetPassword = async (resetToken, newPassword) => {
 export  const authAPI = {
   login,
   register,
-  getUserData,
-  updateProfile,
   forgotPassword,
   verifyOTP,
   resetPassword,
