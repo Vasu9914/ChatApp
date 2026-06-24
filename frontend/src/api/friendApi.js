@@ -19,6 +19,7 @@ export const deleteFriend = async (friendId) => {
   const res = await axiosInstance.delete("/api/friends/remove", {
     data: { friendId },
   });
+  toast.success(res.data.message);
   return res.data;
 };
 

@@ -3,7 +3,6 @@ import {
   clearChat,
   deleteMessage,
   editMessage,
-  getLastMessage,
   getMessages,
   markMessagesAsRead,
   sendMessage
@@ -25,7 +24,6 @@ messageRouter.delete("/deletemessage", userAuth, deleteMessage);
 messageRouter.put("/editmessage", userAuth, editMessage);
 messageRouter.put("/markasread", userAuth, markMessagesAsRead);
 messageRouter.delete("/clearchat", userAuth, clearChat);
-messageRouter.get("/lastmessage", userAuth, getLastMessage);
 
 
 export default messageRouter;

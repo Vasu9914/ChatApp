@@ -52,14 +52,7 @@ const blockUser = asyncHandler(async (req, res) => {
       { path: "blockedUsers", select: "name email avatar status" },
     ]);
 
-    getIO().to(friendId.toString()).emit(SOCKET_EVENTS.USER_BLOCKED, {
-      userId,
-      user: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-      },
-    });
+
 
     return res.status(200).json({
       success: true,
@@ -123,16 +116,7 @@ const unblockUser = asyncHandler(async (req, res) => {
       { path: "blockedUsers", select: "name email avatar status" },
     ]);
 
-    getIO().to(friendId.toString()).emit(SOCKET_EVENTS.USER_UNBLOCKED, {
-      userId,
-      user: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        avatar: user.avatar,
-        status: user.status,
-      },
-    });
+    
 
     return res.status(200).json({
       success: true,

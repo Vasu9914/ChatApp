@@ -32,8 +32,7 @@ const SignUp = asyncHandler(async (req, res) => {
     name,
     email,
     password,
-    status: status || "Hey there! I am using ChatApp",
-    isOnline: true,
+    status: status || "Hey there! I am using ChatApp"
   });
 
   await newUser.save();

@@ -106,29 +106,6 @@ const AddFriend = asyncHandler(async (req, res) => {
 		await user.save();
 		await friend.save();
 
-		getIO().to(friend._id.toString()).emit(SOCKET_EVENTS.FRIEND_REQUEST_RECEIVED, {
-			friend: {
-				_id: user._id,
-				name: user.name,
-				email: user.email,
-				avatar: user.avatar,
-				status: user.status,
-				isOnline: user.isOnline,
-				lastSeen: user.lastSeen,
-			},
-		});
-
-		getIO().to(userId.toString()).emit(SOCKET_EVENTS.FRIEND_REQUEST_SENT, {
-			friend: {
-				_id: friend._id,
-				name: friend.name,
-				email: friend.email,
-				avatar: friend.avatar,
-				status: friend.status,
-				isOnline: friend.isOnline,
-				lastSeen: friend.lastSeen,
-			},
-		});
 
 		return res.status(200).json({
 			success: true,
@@ -192,14 +169,16 @@ const deleteFriend = asyncHandler(async (req, res) => {
 		friend.friends = (friend.friends || []).filter((id) => id.toString() !== userId.toString());
 		user.friends = (user.friends || []).filter((id) => id.toString() !== friendId);
 		await user.save();
-		await friend.save();
-
-		getIO().to(userId.toString()).emit(SOCKET_EVENTS.FRIEND_DELETED, { friendId });
-		getIO().to(friendId.toString()).emit(SOCKET_EVENTS.FRIEND_DELETED, { friendId: userId });
+		await friend.save();		
+		const updatedUser = await userModel
+		.findById(userId)
+		.populate("friends", "name email avatar isOnline lastSeen")
+		.select("-password"); 
 
 		return res.status(200).json({
 			success: true,
 			message: "Friend removed from your list",
+			user: updatedUser,
 		});
 	} catch (error) {
 		console.error("Error deleting friend:", error);
@@ -281,20 +260,7 @@ const acceptRequest = asyncHandler(async (req, res) => {
 			await session.abortTransaction();
 			throw error;
 		}
-		session.endSession();
-
-		if (req.app.get("io")) {
-			getIO().to(friendId).emit(SOCKET_EVENTS.FRIEND_REQUEST_ACCEPTED, {
-				friendId: userId,
-				friend: {
-					_id: user._id,
-					name: user.name,
-					email: user.email,
-					avatar: user.avatar,
-					status: user.status,
-				},
-			});
-		}
+		session.endSession();		
 
 		const updatedUser = await userModel.findById(userId).populate([
 			{ path: "friends", select: "name email avatar status" },
@@ -384,12 +350,6 @@ const rejectRequest = asyncHandler(async (req, res) => {
 		}
 		session.endSession();
 
-		if (req.app.get("io")) {
-			getIO().to(friendId).emit(SOCKET_EVENTS.FRIEND_REQUEST_REJECTED, {
-				friendId: userId,
-				message: "Your friend request was rejected",
-			});
-		}
 
 		const updatedUser = await userModel.findById(userId).populate([
 			{ path: "friends", select: "name email avatar status" },
@@ -462,14 +422,6 @@ const cancelRequest = asyncHandler(async (req, res) => {
 			throw error;
 		}
 		session.endSession();
-
-		if (req.app.get("io")) {
-			getIO().to(friendId.toString()).emit(SOCKET_EVENTS.FRIEND_REQUEST_CANCELLED, {
-				friendId: userId,
-				message: "Friend request cancelled",
-			});
-		}
-
 		const updatedUser = await userModel.findById(userId).populate([
 			{ path: "friends", select: "name email avatar status" },
 			{ path: "blockedUsers", select: "name email avatar status" },

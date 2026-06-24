@@ -1,523 +1,128 @@
-import { useContext, useEffect, useState } from "react";
-import { toast } from "react-toastify";
-import { FiMoreVertical ,FiSearch ,FiPlus, FiUser, FiLogOut} from "react-icons/fi";
-import API from "../api/index.js";
-import AddFriendModal from "../components/AddFriendModal.jsx";
-import BlockedUsers from "../components/BlockedUsers.jsx";
-import Chat from "../components/Chat.jsx";
-import FriendRequests from "../components/FriendRequests.jsx";
-import { GlobalContext } from "../contexts/GlobalContext.jsx";
+import { useContext, useState } from "react";
 import { UserContext } from "../contexts/UserContext.jsx";
-import socket from "../services/socket.js";
-import { SOCKET_EVENTS } from "../utils/constants.js";
-const Dashboard = () => {
-  const { friendData, userData, isLoadingFriends, isDataLoading, setUserData, resetUnreadCount,setFriendData } =
-    useContext(UserContext);
-  const { setToken } = useContext(GlobalContext);
+import { GlobalContext } from "../contexts/GlobalContext.jsx";
+import FriendList from "../components/FriendList.jsx";
+import BlockedUsers from "../components/BlockedUsers.jsx";
+import Requests from "../components/Requests.jsx";
+import { Outlet, useMatch } from "react-router-dom";
 
+const Dashboard = () => {
+  const { friendData } = useContext(UserContext);
+  const [activeTab, setActiveTab] = useState("chats");
   const { navigate } = useContext(GlobalContext);
 
-  const [selectedFriend, setSelectedFriend] = useState(null);
-  const [showAddFriendModal, setShowAddFriendModal] = useState(false);
-  const [isFriendMenuOpen, setIsFriendMenuOpen] = useState(false);
-  const [isAddOptionOpen, setIsAddOptionOpen] = useState(false);
-  const [OnlineStatus, setOnlineStatus] = useState(false);
-  const [lastSeen, setLastSeen] = useState(null);
-  const [allFriendData, setAllFriendData] = useState(friendData);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [activeTab, setActiveTab] = useState(() => {
-    return sessionStorage.getItem("dashboardActiveTab") || "friends";
-  });
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [deletingFriendId, setDeletingFriendId] = useState(null);
-
-  useEffect(() => {
-    sessionStorage.setItem("dashboardActiveTab", activeTab);
-  }, [activeTab]);
+  // ✅ true only when /chat/:friendId is active
+  const isChatOpen = useMatch("/chat/:friendId");
 
   const handleLogout = () => {
-    setShowLogoutConfirm(true);
-  };
-
-  const confirmLogout = () => {
-    if (userData?._id) {
-      socket.emit(SOCKET_EVENTS.LEAVE_ROOM, userData._id);
-      socket.disconnect();
-    }
-
-    setShowLogoutConfirm(false);
-    setToken(null);
+    localStorage.removeItem("token");
     navigate("/login");
   };
 
-   const markAsRead = async (friendId) => {
-    try {
-      const response = await API.message.markAsRead(friendId);
-      console.log("Mark as read response:", response);
-    } catch (error) {
-      console.error("Error marking messages as read:", error);
-    }
-  };
+  const tabs = [
+    { key: "chats", label: "Chats" },
+    { key: "requests", label: "Requests" },
+    { key: "blocked", label: "Blocked" },
+  ];
 
-  const toggleFriendMenu = () => {
-    setIsFriendMenuOpen((prev) => !prev);
-  };
+  return (
+    <div className="flex h-screen overflow-hidden bg-[#f0f2f5]">
 
-  const handleDeleteFriend = async (friendId) => {
-    if (!friendId || deletingFriendId === friendId) return;
+      {/* ── Sidebar ── */}
+      <div className="w-[340px] flex-shrink-0 flex flex-col bg-white border-r border-gray-100">
 
-    const matchesFriendId = (value) => {
-      if (!value) return false;
-      if (typeof value === "string") return value === friendId;
-      return value._id === friendId;
-    };
-
-    const previousFriendData = friendData;
-    const previousUserFriends = userData?.friends || [];
-
-    try {
-      setDeletingFriendId(friendId);
-
-      // Optimistic update to keep UI responsive.
-      setFriendData((prev) => prev.filter((friend) => friend?._id !== friendId));
-      setUserData((prev) => ({
-        ...prev,
-        friends: (prev?.friends || []).filter((friend) => !matchesFriendId(friend)),
-      }));
-
-      const response = await API.friend.deleteFriend(friendId);
-
-      if (!response?.success) {
-        throw new Error(response?.message || "Failed to delete friend");
-      }
-
-      console.log("Delete friend response:", response);
-      if (response.user) {
-        setUserData(response.user);
-      }
-
-      setSelectedFriend(null);
-      toast.success("Friend deleted successfully!");
-    } catch (error) {
-      // Rollback optimistic update when API call fails.
-      setFriendData(previousFriendData);
-      setUserData((prev) => ({
-        ...prev,
-        friends: previousUserFriends,
-      }));
-
-      console.error("Error deleting friend:", error);
-    } finally {
-      setDeletingFriendId(null);
-    }
-  };
-
-  useEffect(() => {
-    if (selectedFriend) {
-      markAsRead(selectedFriend._id);
-      setIsFriendMenuOpen(false);
-      fetchOnlineStatus(selectedFriend._id);
-    }
-  }, [selectedFriend?._id]);
-
-  // Listen for real-time status changes
-  useEffect(() => {
-    socket.on(SOCKET_EVENTS.STATUS_CHANGED, (statusUpdate) => {
-      const { userId, isOnline, lastSeen } = statusUpdate;
-
-      if (selectedFriend && selectedFriend._id === userId) {
-        setOnlineStatus(isOnline);
-        setLastSeen(lastSeen);
-
-        setSelectedFriend((prev) => ({
-          ...prev,
-          isOnline,
-          lastSeen,
-        }));
-      }
-    });
-    return () => {
-      socket.off(SOCKET_EVENTS.STATUS_CHANGED);
-    };
-  }, [selectedFriend]);
-
-  const handleBlockUser = async (friendId) => {
-    try {
-      const response = await API.friend.blockFriend(friendId);
-      console.log("Block user response:", response);
-      setUserData((prev) => ({
-        ...prev,
-        blockedUsers: [...prev.blockedUsers, friendId],
-      }));
-      setSelectedFriend(null);
-      
-    } catch (error) {
-      console.error("Error blocking user:", error);
-      
-    }
-  };
-
-  const fetchOnlineStatus = async (friendId) => {
-    try {
-      const response = await API.friend.getOnlineStatus(friendId);
-      console.log("Fetched online status:", response);
-      setOnlineStatus(response.isOnline);
-      setLastSeen(response.lastSeen);
-      
-      // Update selectedFriend with online status
-      setSelectedFriend((prev) => ({
-        ...prev,
-        isOnline: response.isOnline,
-        lastSeen: response.lastSeen,
-      }));
-    } catch (error) {
-      console.error("Error fetching online status:", error);
-    }
-  };
-
-  if (isDataLoading && !userData) {
-    return (
-      <div className="flex h-[100dvh] bg-gradient-to-br from-gray-50 to-gray-200">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mb-4"></div>
-            <h2 className="text-xl font-semibold text-gray-700 mb-2">
-              Loading Chat...
-            </h2>
-            <p className="text-gray-500">Please wait while we load your data</p>
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
+              <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M20.52 3.48A11.93 11.93 0 0012 0C5.37 0 0 5.37 0 12a11.93 11.93 0 001.64 6.07L0 24l6.1-1.6A11.94 11.94 0 0012 24c6.63 0 12-5.37 12-12 0-3.2-1.25-6.22-3.48-8.52zM12 22a9.94 9.94 0 01-5.07-1.38l-.36-.22-3.73.98.99-3.63-.24-.38A9.94 9.94 0 012 12C2 6.48 6.48 2 12 2s10 4.48 10 10-4.48 10-10 10zm5.44-7.36c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.66.15-.2.3-.76.96-.93 1.16-.17.2-.34.22-.63.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.04-.17-.3-.02-.46.13-.6.13-.13.3-.34.44-.5.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.66-1.6-.9-2.18-.24-.57-.48-.5-.66-.5h-.56c-.2 0-.52.07-.79.37-.27.3-1.03 1-1.03 2.44s1.05 2.83 1.2 3.03c.15.2 2.07 3.16 5.01 4.43.7.3 1.25.48 1.67.62.7.22 1.34.19 1.84.12.56-.08 1.75-.72 2-1.41.25-.7.25-1.3.17-1.41-.07-.12-.27-.19-.56-.34z"/>
+              </svg>
+            </div>
+            <h1 className="text-[17px] font-semibold text-gray-900">Messages</h1>
           </div>
-        </div>
-      </div>
-    );
-  }
 
-  if (!userData) {
-    return (
-      <div className="flex h-[100dvh] bg-gradient-to-br from-gray-50 to-gray-200">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-center">
-            <h2 className="text-xl font-semibold text-gray-700 mb-2">Unable to load chat</h2>
-            <p className="text-gray-500">Please login again to continue.</p>
+          <div className="flex items-center gap-1">
+            <button className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-500 transition" title="New chat">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+            </button>
             <button
-              onClick={() => {
-                setToken(null);
-                navigate("/login");
-              }}
-              className="mt-4 inline-flex items-center gap-2 bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600"
+              onClick={handleLogout}
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-red-50 text-gray-400 hover:text-red-500 transition"
+              title="Logout"
             >
-              Go to Login
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1" />
+              </svg>
             </button>
           </div>
         </div>
-      </div>
-    );
-  }
 
-  // Filter out blocked users and apply search term (only by name)
-  const filteredFriends = friendData
-    .filter((friend) => !userData.blockedUsers?.includes(friend._id))
-    .filter((friend) => {
-      if (!searchTerm || searchTerm.trim() === "") return true;
-      const q = searchTerm.trim().toLowerCase();
-      const name = (friend.name || "").toLowerCase();
-      return name.includes(q);
-    });
-
-
-
-  return (
-    <div className="flex h-[100dvh] overflow-hidden bg-gradient-to-br from-gray-50 to-gray-200" onClick={() => isAddOptionOpen && setIsAddOptionOpen(false)}>
-      {/* Sidebar - Friends List */}
-      <div className={`bg-white/90 backdrop-blur border-r border-gray-200 flex-col min-h-0 shadow-sm ${selectedFriend ? 'hidden md:flex md:w-80' : 'flex w-full md:w-80'}`}>
-        {/* Tabs for Friends / Blocked Friends */}
-        <div className="flex flex-row border-b border-gray-200">
-          <button
-            className={`flex-1 py-2 text-center font-semibold ${
-              activeTab === "friends"
-                ? "border-b-2 border-green-500 text-green-700 bg-gray-50"
-                : "text-gray-500 bg-white"
-            }`}
-            onClick={() => {
-              setActiveTab("friends");
-              setSelectedFriend(null); // Clear selection when switching tabs
-            }}
-          >
-            Friends
-          </button>
-          <button
-            className={`flex-1 py-2 text-center font-semibold ${
-              activeTab === "requests"
-                ? "border-b-2 border-blue-500 text-blue-700 bg-gray-50"
-                : "text-gray-500 bg-white"
-            }`}
-            onClick={() => {
-              setActiveTab("requests");
-              setSelectedFriend(null); // Clear selection when switching tabs
-            }}
-          >
-            Requests
-          </button>
-          <button
-            className={`flex-1 py-2 text-center font-semibold ${
-              activeTab === "blocked"
-                ? "border-b-2 border-red-400 text-red-600 bg-gray-50"
-                : "text-gray-500 bg-white"
-            }`}
-            onClick={() => {
-              setActiveTab("blocked");
-              setSelectedFriend(null); // Clear selection when switching tabs
-            }}
-          >
-            Blocked
-          </button>
-        </div>
-        <div className="p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-semibold text-gray-800 leading-tight">Chats</h2>
-            <p className="text-xs text-gray-500">{userData?.email}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="relative z-50" onClick={(e) => e.stopPropagation()}>
-              <button
-                onClick={() => setIsAddOptionOpen((prev) => !prev)}
-                className="p-2 rounded-full hover:bg-gray-100"
-                aria-label="Open menu"
-              >
-                <FiMoreVertical className="text-gray-700" />
-              </button>
-              {isAddOptionOpen && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 pointer-events-auto border border-gray-200">
-                  <button
-                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 w-full text-left"
-                    onClick={() => {
-                      setShowAddFriendModal(true);
-                      setIsAddOptionOpen(false);
-                    }}
-                  >
-                    <FiPlus /> Add Friend
-                  </button>
-                  <button
-                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 w-full text-left"
-                    onClick={() => {
-                      setIsAddOptionOpen(false);
-                      navigate("/profile");
-                    }}
-                  >
-                    <FiUser /> Profile
-                  </button>
-                  <button
-                    className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 w-full text-left"
-                    onClick={() => {
-                      setIsAddOptionOpen(false);
-                      handleLogout();
-                    }}
-                  >
-                    <FiLogOut /> Logout
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="p-3">
-          <div className="relative">
-            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        {/* Search */}
+        <div className="px-3 py-2 border-b border-gray-100">
+          <div className="flex items-center gap-2 bg-[#f0f2f5] rounded-full px-3 py-2">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+            </svg>
             <input
               type="text"
-              placeholder="Search or start new chat"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:bg-white"
+              placeholder="Search chats..."
+              className="bg-transparent text-sm text-gray-700 placeholder-gray-400 outline-none w-full"
             />
           </div>
-          {isLoadingFriends && (
-            <p className="mt-2 text-xs text-gray-500">Syncing chats...</p>
-          )}
         </div>
 
+        {/* Tabs */}
+        <div className="flex border-b border-gray-100">
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex-1 py-2.5 text-sm font-medium transition-colors
+                ${activeTab === tab.key
+                  ? "text-green-600 border-b-2 border-green-500"
+                  : "text-gray-500 hover:text-gray-700 border-b-2 border-transparent"
+                }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Tab content */}
         <div className="flex-1 overflow-y-auto">
-          {activeTab === "friends" ? (
-            filteredFriends.length === 0 ? (
-              <div className="p-6 text-center text-gray-500">
-                <div className="text-3xl mb-2">🔎</div>
-                No friends found
-              </div>
-            ) : (
-              filteredFriends.map((friend,index) => (
-                <div
-                  key={`${friend._id}-${friend.email}-${index}`}
-                  className={`flex items-center px-4 py-3 cursor-pointer transition-all duration-200 border-l-4 ${
-                    selectedFriend?._id === friend._id
-                      ? "bg-green-50 border-l-green-500 shadow-sm scale-[1.02] animate-pulse-subtle"
-                      : "border-l-transparent hover:bg-gray-50 hover:border-l-gray-300 hover:scale-[1.01]"
-                  }`}
-                  onClick={() => {
-                    setSelectedFriend(friend);
-                    resetUnreadCount(friend._id, 0); // Reset unread count when chat is opened
-                  }}
-                >
-                  <div className="relative">
-                    {friend.avatar ? (
-                      <img
-                        src={friend.avatar}
-                        alt={friend.name}
-                        className={`w-12 h-12 rounded-full object-cover transition-all duration-200 ${
-                          selectedFriend?._id === friend._id
-                            ? "ring-2 ring-green-400 ring-offset-2"
-                            : ""
-                        }`}
-                      />
-                    ) : (
-                      <div className={`w-12 h-12 rounded-full bg-blue-500 text-white flex items-center justify-center font-semibold text-lg transition-all duration-200 ${
-                        selectedFriend?._id === friend._id
-                          ? "ring-2 ring-green-400 ring-offset-2"
-                          : ""
-                      }`}>
-                        {friend.name?.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                  </div>
-                  <div className="ml-3 flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3
-                        className={`text-sm font-semibold truncate ${
-                          selectedFriend?._id === friend._id
-                            ? "text-green-700"
-                            : "text-gray-900"
-                        }`}
-                      >
-                        {friend.name || "Unknown"}
-                      </h3>
-                      <span className="text-[10px] text-gray-400 truncate">{friend.email}</span>
-                    </div>
-                    <p
-                      className={`text-xs truncate mt-1 ${
-                        selectedFriend?._id === friend._id
-                          ? "text-green-600"
-                          : "text-gray-500"
-                      }`}
-                    >
-                      {friend.lastMessage 
-                        ? (friend.lastMessage.content || 'No messages yet')
-                        : 'No messages yet'
-                      }
-                    </p>
-                  </div>
-                  <div className="flex flex-col items-end ml-2">
-                    {friend.unreadCount > 0 && (
-                      <span className="bg-red-500 text-white text-xs rounded-full px-2 py-1 mb-1 shadow">
-                        {friend.unreadCount}
-                      </span>
-                    )}
-                    <span className="text-xs text-gray-400">
-                      {friend.lastMessage 
-                        ? new Date(friend.lastMessage.timestamp).toLocaleTimeString([], {
-                            hour: '2-digit', 
-                            minute: '2-digit'
-                          })
-                        : ''
-                      }
-                    </span>
-                  </div>
-                  
-                </div>
-              ))
-            )
-          ) : activeTab === "blocked" ? (
-            <BlockedUsers />
-          ) : activeTab === "requests" ? (
-            <FriendRequests />
-          ) : null}
+          {activeTab === "chats" && <FriendList />}
+          {activeTab === "requests" && <Requests />}
+          {activeTab === "blocked" && <BlockedUsers />}
         </div>
 
-        <div className="p-3 border-t border-gray-200 bg-white">
-          <button
-            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600"
-            onClick={handleLogout}
-          >
-            <FiLogOut /> Logout
-          </button>
-        </div>
       </div>
 
-      {/* Main Chat Area */}
-      <div className={`flex-1 flex-col min-h-0 h-full w-full ${!selectedFriend ? 'hidden md:flex' : 'flex'}`}>
-        {selectedFriend ? (
-          <div className="flex-1 flex flex-col min-h-0 h-full">
-            
-            {userData.blockedUsers?.includes(selectedFriend._id) ? (
-              <div className="flex-1 flex items-center justify-center bg-gray-50">
-                <div className="text-center">
-                  <div className="text-6xl mb-4"></div>
-                  <h2 className="text-xl font-medium text-gray-900 mb-2">
-                    User is Blocked
-                  </h2>
-                  <p className="text-gray-500 mb-4">
-                    You cannot send messages to this user because they are blocked.
-                  </p>
-                  <p className="text-sm text-gray-400">
-                    Unblock from the Blocked Users tab
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <Chat
-                friendId={selectedFriend._id}
-                userId={userData?._id}
-                friendData={selectedFriend}
-                onBlockUser={() => setSelectedFriend(null)}
-                onBack={() => setSelectedFriend(null)}
-              />
-            )}
-          </div>
+      {/* ── Right Panel ── */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+
+        {/* ✅ Show Chat if a friend is selected, otherwise show empty state */}
+        {isChatOpen ? (
+          <Outlet />
         ) : (
-          /* Welcome Screen */
-          <div className="flex-1 flex items-center justify-center bg-white/70 backdrop-blur">
-            <div className="text-center">
-              <h2 className="text-2xl font-semibold text-gray-900 mb-2">Welcome to Chat App</h2>
-              <p className="text-gray-500 mb-4">Select a friend from the sidebar to start chatting</p>
-              <button
-                onClick={() => setShowAddFriendModal(true)}
-                className="inline-flex items-center gap-2 bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600"
-              >
-                <FiPlus /> Add Friend
-              </button>
+          <div className="flex-1 flex flex-col items-center justify-center bg-[#f0f2f5] select-none">
+            <div className="flex flex-col items-center gap-4 opacity-60">
+              <div className="w-20 h-20 rounded-full bg-gray-200 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-10 h-10 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+              </div>
+              <div className="text-center">
+                <p className="text-gray-600 font-medium text-base">Select a chat to start messaging</p>
+                <p className="text-gray-400 text-sm mt-1">Choose from your existing conversations on the left</p>
+              </div>
             </div>
           </div>
         )}
+
       </div>
-
-      {/* Add Friend Modal */}
-      <AddFriendModal
-        isOpen={showAddFriendModal}
-        onClose={() => setShowAddFriendModal(false)}
-      />
-
-      {showLogoutConfirm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl">
-            <h3 className="text-lg font-semibold text-gray-900">Confirm Logout</h3>
-            <p className="mt-2 text-sm text-gray-600">Are you sure you want to log out?</p>
-            <div className="mt-4 flex items-center justify-end gap-2">
-              <button
-                className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100"
-                onClick={() => setShowLogoutConfirm(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600"
-                onClick={confirmLogout}
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Click outside to close friend menu */}
-      {/* Click outside overlays to close open menus */}
     </div>
   );
 };

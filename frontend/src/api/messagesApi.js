@@ -60,10 +60,6 @@ export const clearChat = async (friendId) => {
 };
 
 
-export const getLastMessage = async () => {
-  const res = await axiosInstance.post(`/api/messages/lastmessage`);
-  return res.data;
-};
 
 
 export const messageAPI = {
@@ -72,6 +68,5 @@ export const messageAPI = {
   deleteMessage,
   editMessage,
   markAsRead,
-  clearChat,
-  getLastMessage,
+  clearChat
 };

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState ,useContext} from "react";
 import { validateEmail } from "../utils/helpers.js";
 import API from "../api/index.js";
+import { UserContext } from "../contexts/UserContext.jsx";
 
 const AddFriendModal = ({ isOpen, onClose }) => {
   const [email, setEmail] = useState("");
@@ -8,6 +9,8 @@ const AddFriendModal = ({ isOpen, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
   const [isSuggestionsLoading, setIsSuggestionsLoading] = useState(false);
+
+  const {userData, setUserData} =  useContext(UserContext);
 
   useEffect(() => {
     if (!isOpen) {
@@ -63,6 +66,10 @@ const AddFriendModal = ({ isOpen, onClose }) => {
     try {
       const response = await API.friend.addFriend(email);
       console.log("Add friend response: in compontnt", response);      
+      setUserData((prev) => ({
+      ...prev,
+    sentRequests: [...(prev?.sentRequests || []), response.friend],
+      }));
       setSuggestions([]);
       setEmail("");
       onClose();

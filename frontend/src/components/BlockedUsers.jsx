@@ -4,8 +4,8 @@ import API from "../api/index.js";
 
 const BlockedUsers = () => {
   const { userData, setUserData, friendData, setFriendData } = useContext(UserContext);
-    console.log("User Data in BlockedUsers:", userData);
-    console.log("Blocked Users Data:", userData?.blockedUsers);
+    // console.log("User Data in BlockedUsers:", userData);
+    // console.log("Blocked Users Data:", userData?.blockedUsers);
   const blockedFriends = userData?.blockedUsers || [];
 
   const handleUnblockUser = async (friendId) => {
