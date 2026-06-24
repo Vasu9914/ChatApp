@@ -1,8 +1,9 @@
-import { useContext, useState } from "react";
+import { useContext, useState ,useEffect} from "react";
 import { UserContext } from "../contexts/UserContext";
 import { GlobalContext } from "../contexts/GlobalContext";
 import { FiUserPlus } from "react-icons/fi";
 import AddFriendModal from "./AddFriendModal";
+import {useRef} from "react";
 
 import API from "../api/index.js";
 import { AddFriend } from "../../../backend/controllers/friendController.js";
@@ -16,8 +17,10 @@ const FriendList = () => {
 
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [addFriendModel, setAddFriendModel] = useState(false);
+  const menuRef = useRef(null);
 
   const openChat = (friend) => {
+    console.log("Opening chat with friend:", friend);
     navigate(`/chat/${friend._id}`, { state: { friend } });
   };
 
@@ -39,12 +42,24 @@ const FriendList = () => {
       setUserData(res.user);
       setFriendData(res.user.friends || []);
       setMenuOpenId(null);
-      
+      navigate("/"); // Navigate back to the main dashboard after deletion
     } catch (err) {
       console.error("Delete friend failed:", err);
     }
   };
+useEffect(() => {
+  const handleClickOutside = (event) => {
+    if (menuRef.current && !menuRef.current.contains(event.target)) {
+      setMenuOpenId(null);
+    }
+  };
 
+  document.addEventListener("mousedown", handleClickOutside);
+
+  return () => {
+    document.removeEventListener("mousedown", handleClickOutside);
+  };
+}, []);
   return (
     <aside className="w-80 h-screen border-r border-gray-300 flex flex-col bg-white">
       
@@ -108,7 +123,7 @@ const FriendList = () => {
             </div>
 
             {/* RIGHT → Menu */}
-            <div className="relative">
+            <div className="relative" ref={menuRef}>
               <button
                 onClick={() =>
                   setMenuOpenId(

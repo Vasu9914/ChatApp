@@ -263,10 +263,10 @@ const acceptRequest = asyncHandler(async (req, res) => {
 		session.endSession();		
 
 		const updatedUser = await userModel.findById(userId).populate([
-			{ path: "friends", select: "name email avatar status" },
-			{ path: "blockedUsers", select: "name email avatar status" },
-			{ path: "pendingRequests", select: "name email avatar status" },
-			{ path: "sentRequests", select: "name email avatar status" },
+			{ path: "friends", select: "name email avatar status isOnline" },
+			{ path: "blockedUsers", select: "name email avatar status isOnline" },
+			{ path: "pendingRequests", select: "name email avatar status isOnline" },
+			{ path: "sentRequests", select: "name email avatar status isOnline" },
 		]);
 
 		return res.status(200).json({
@@ -352,10 +352,10 @@ const rejectRequest = asyncHandler(async (req, res) => {
 
 
 		const updatedUser = await userModel.findById(userId).populate([
-			{ path: "friends", select: "name email avatar status" },
-			{ path: "blockedUsers", select: "name email avatar status" },
-			{ path: "pendingRequests", select: "name email avatar status" },
-			{ path: "sentRequests", select: "name email avatar status" },
+			{ path: "friends", select: "name email avatar status isOnline" },
+			{ path: "blockedUsers", select: "name email avatar status isOnline" },
+			{ path: "pendingRequests", select: "name email avatar status isOnline" },
+			{ path: "sentRequests", select: "name email avatar status isOnline" },
 		]);
 
 		return res.status(200).json({
@@ -423,10 +423,10 @@ const cancelRequest = asyncHandler(async (req, res) => {
 		}
 		session.endSession();
 		const updatedUser = await userModel.findById(userId).populate([
-			{ path: "friends", select: "name email avatar status" },
-			{ path: "blockedUsers", select: "name email avatar status" },
-			{ path: "pendingRequests", select: "name email avatar status" },
-			{ path: "sentRequests", select: "name email avatar status" },
+			{ path: "friends", select: "name email avatar status isOnline" },
+			{ path: "blockedUsers", select: "name email avatar status isOnline" },
+			{ path: "pendingRequests", select: "name email avatar status isOnline" },
+			{ path: "sentRequests", select: "name email avatar status isOnline" },
 		]);
 
 		return res.status(200).json({
@@ -447,7 +447,7 @@ const getAllRequests = asyncHandler(async (req, res) => {
 	try {
 		const userId = req.user._id;
 
-		const user = await userModel.findById(userId).populate("pendingRequests", "name email avatar status").populate("sentRequests", "name email avatar status");
+		const user = await userModel.findById(userId).populate("pendingRequests", "name email avatar status isOnline").populate("sentRequests", "name email avatar status isOnline");
 		if (!user) {
 			return res.status(404).json({
 				success: false,

@@ -4,14 +4,14 @@ import { GlobalContext } from "../contexts/GlobalContext.jsx";
 import FriendList from "../components/FriendList.jsx";
 import BlockedUsers from "../components/BlockedUsers.jsx";
 import Requests from "../components/Requests.jsx";
-import { Outlet, useMatch } from "react-router-dom";
+import { Outlet, useMatch, useNavigate } from "react-router-dom";
 
 const Dashboard = () => {
   const { friendData } = useContext(UserContext);
   const [activeTab, setActiveTab] = useState("chats");
   const { navigate } = useContext(GlobalContext);
+  const reactNavigate = useNavigate();
 
-  // ✅ true only when /chat/:friendId is active
   const isChatOpen = useMatch("/chat/:friendId");
 
   const handleLogout = () => {
@@ -43,11 +43,29 @@ const Dashboard = () => {
           </div>
 
           <div className="flex items-center gap-1">
-            <button className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-500 transition" title="New chat">
+
+            {/* ✅ Profile button */}
+            <button
+              onClick={() => reactNavigate("/profile")}
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-500 transition"
+              title="My Profile"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M5.121 17.804A8.966 8.966 0 0112 15c2.21 0 4.233.797 5.879 2.804M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </button>
+
+            {/* New chat button */}
+            <button
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-500 transition"
+              title="New chat"
+            >
               <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
             </button>
+
+            {/* Logout button */}
             <button
               onClick={handleLogout}
               className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-red-50 text-gray-400 hover:text-red-500 transition"
@@ -57,6 +75,7 @@ const Dashboard = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1" />
               </svg>
             </button>
+
           </div>
         </div>
 
@@ -102,8 +121,6 @@ const Dashboard = () => {
 
       {/* ── Right Panel ── */}
       <div className="flex-1 flex flex-col overflow-hidden">
-
-        {/* ✅ Show Chat if a friend is selected, otherwise show empty state */}
         {isChatOpen ? (
           <Outlet />
         ) : (
@@ -121,8 +138,8 @@ const Dashboard = () => {
             </div>
           </div>
         )}
-
       </div>
+
     </div>
   );
 };

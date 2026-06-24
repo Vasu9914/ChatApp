@@ -10,7 +10,7 @@ import "./index.css";
 const queryClient = new QueryClient();
 
 createRoot(document.getElementById("root")).render(
-  <StrictMode>
+  
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
@@ -22,5 +22,5 @@ createRoot(document.getElementById("root")).render(
         </GoogleOAuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
-  </StrictMode>
+  
 );

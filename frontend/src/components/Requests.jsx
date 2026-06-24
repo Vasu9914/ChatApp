@@ -121,9 +121,9 @@ const Requests = () => {
                 <p className="text-sm text-gray-400">No pending requests</p>
               </div>
             ) : (
-              pending.map((user) => (
+              pending.map((user,index) => (
                 <div
-                  key={user._id}
+                  key={index}
                   className="flex items-center gap-3 p-3 bg-white rounded-xl border border-gray-100 hover:border-gray-200 transition"
                 >
                   <Avatar src={user.avatar} name={user.name} />

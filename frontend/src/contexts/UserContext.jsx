@@ -69,6 +69,9 @@ const UserContextProvider = ({ children }) => {
   useEffect(() => {
     if (userData) {
       socket.emit(SOCKET_EVENTS.JOIN_ROOM, userData._id);
+      if(localStorage.getItem("userId") !== userData._id) {
+        localStorage.setItem("userId", userData._id);      
+      }
     }
   }, [userData]);
 

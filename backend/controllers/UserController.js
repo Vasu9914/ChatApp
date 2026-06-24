@@ -333,7 +333,7 @@ const user = await userModel
   .findById(userId)
   .select("-password")
   .populate([
-    { path: "friends", select: "name email avatar status" },
+    { path: "friends", select: "name email avatar status isOnline" },
     { path: "blockedUsers", select: "name email avatar status" },
     { path: "pendingRequests", select: "name email avatar status" },
     { path: "sentRequests", select: "name email avatar status" },

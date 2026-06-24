@@ -20,7 +20,7 @@ const getLatestVisibleMessageForUser = async (userId, friendId) => {
 
 
 const getMessages = async (req, res) => {
-  const { friendId } = req.params;
+  const { friendId  } = req.params;
   const userId = req.user._id;
   console.log(req.query);
   
@@ -82,11 +82,11 @@ const getMessages = async (req, res) => {
 
     // Parse integers and clamp values
     let page = parseInt(req.query.page) || 1;
-    let limit = parseInt(req.query.limit) || 20;
+    let limit = parseInt(req.query.limit) || 100;
     page = Math.max(page, 1);
 
     const messages = await messageModel
-      .find({
+      .find({ 
         $or: [
           { sender: userId, receiver: friendId, deletedBySender: false },
           { sender: friendId, receiver: userId, deletedByReceiver: false },
@@ -189,12 +189,22 @@ const sendMessage = async (req, res) => {
       });
     }
 
-    // Create new message
+    
+    let isRead = false;
+    const roomId = `${receiverId}_${senderId}`;
+    console.log("Checking room for receiverId:", receiverId, "roomId:", roomId);
+    const room = io.sockets.adapter.rooms.get(roomId.toString());
+    console.log("Room for receiverId:", receiverId, room);
+    if (room && room.size > 0) {
+    isRead = true;
+    }
+
     const newMessage = await messageModel.create({
       sender: senderId,
       receiver: receiverId,
       content,
-      image: imageUrl,
+      image: imageUrl,   
+     isRead,   
     });
     
     const canonicalTimestamp = newMessage.createdAt
@@ -206,9 +216,10 @@ const sendMessage = async (req, res) => {
       ...newMessage.toObject(),
       timestamp: canonicalTimestamp,
     };
+    console.log("Saved message:", messageData);
     
     io.to(receiverId.toString()).emit(SOCKET_EVENTS.NEW_MESSAGE, messageData);
-    io.to(senderId.toString()).emit(SOCKET_EVENTS.NEW_MESSAGE, messageData);
+    // io.to(senderId.toString()).emit(SOCKET_EVENTS.NEW_MESSAGE, messageData);
     console.log("Emitted newMessage to rooms:", receiverId, senderId);    
     console.log("Saved message and emitted NEW_MESSAGE to rooms:", receiverId, senderId);
     res.status(201).json({ success: true, message: newMessage });
@@ -265,12 +276,14 @@ const markMessagesAsRead = async (req, res) => {
       });
     }
 
+    console.log(`Marking messages as read from ${friendId} to ${userId}`);
     // Mark messages as read
     await messageModel.updateMany(
       { sender: friendId, receiver: userId, isRead: false },
       { $set: { isRead: true } }
     );
 
+    console.log(`Marked messages as read from ${friendId} to ${userId}`);
     io.to(friendId).emit(SOCKET_EVENTS.MESSAGES_READ, { friendId, userId });
     
   

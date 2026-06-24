@@ -54,18 +54,6 @@ export default function Chat({ friendId, userId }) {
     }
   };
 
-  
-  useEffect(() => {
-    const handleNewMessage = (msg) => {
-      setMessages((prev) => [...prev, msg]);
-    };
-
-    socket.on("newMessage", handleNewMessage);
-
-    return () => {
-      socket.off("newMessage", handleNewMessage);
-    };
-  }, []);
 
   
   

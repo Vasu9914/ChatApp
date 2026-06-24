@@ -16,7 +16,10 @@ const socket = io(backendUrl, {
 });
 
 socket.on(SOCKET_EVENTS.CONNECT, () => {
-  console.log(" Socket connected successfully:", socket.id);
+  const userId = localStorage.getItem("userId");
+  if(userId) {
+    socket.emit("joinRoom", userId);
+  }  
 });
 
 socket.on(SOCKET_EVENTS.DISCONNECT, (reason) => {
