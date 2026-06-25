@@ -34,7 +34,7 @@ export const registerSocketHandlers = (io) => {
       onlineUsers.delete(socket.userId);
       socket.leave(socket.userId); // Leave the room with the user's ID
       const lastSeen = new Date();
-
+      
       // save lastSeen to DB
       await userModel.findByIdAndUpdate(socket.userId, { lastSeen });
 

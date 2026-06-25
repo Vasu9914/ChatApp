@@ -24,11 +24,13 @@ const Chat = () => {
   const { friendId } = useParams();
   const location = useLocation();
   const friend = location.state?.friend;
+  const [isOnline, setIsOnline] = useState(friend?.isOnline || false);
   const [friendData, setFriendData] = useState(friend || null);
   // console.log("Friend data in Chat component:", friendData);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [input, setInput] = useState("");
+  const [hasMore, setHasMore] = useState(true);
 
   const messagesEndRef = useRef(null);
 
@@ -124,6 +126,24 @@ const Chat = () => {
   };
 
   useEffect(() => {
+  const fetchOnlineStatus = async () => {
+    try {
+      const res = await API.status.getOnlineStatus(friendId);
+      if (res.success) {
+        setIsOnline(res.isOnline);
+        setFriendData((prev) => ({ ...prev, isOnline: res.isOnline }));
+      }
+    } catch (error) {
+      console.error("Fetch online status failed:", error);
+    }
+  };
+  fetchOnlineStatus();
+
+},[friendId]);
+
+  
+
+  useEffect(() => {
     if (!userData || !friendId) return;
     const roomId = `${userData._id}_${friendId}`;
     socket.emit("joinChatRoom", roomId);
@@ -139,7 +159,10 @@ const Chat = () => {
 
     const handleChangeOnlineStatus = (data) => {
       console.log("Received online status change via socket:", data);
-      setFriendData((prev) => ({ ...prev, isOnline: data.isOnline }));
+      if(data.userId === friendId) {
+        setIsOnline(data.isOnline);
+        setFriendData((prev) => ({ ...prev, isOnline: data.isOnline }));
+      }    
     };
 
     const handleMessagesRead = (data) => {

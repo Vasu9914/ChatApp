@@ -53,7 +53,7 @@ export default function Chat({ friendId, userId }) {
       console.error("Clear chat failed:", error);
     }
   };
-
+  
 
   
   
