@@ -3,7 +3,7 @@ import {
   getUserData,
   UpdateProfile,
   getUserList
-} from "../controllers/userController.js";
+} from "../controllers/UserController.js";
 import { userAuth } from "../middleware/userAuth.js";
 import upload from "../middleware/multer.js";
 
