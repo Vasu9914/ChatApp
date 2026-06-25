@@ -1,5 +1,4 @@
 import mongoose from "mongoose";
-
 const messageSchema = new mongoose.Schema(
   {
     sender: {
@@ -13,16 +12,28 @@ const messageSchema = new mongoose.Schema(
       required: true,
     },
     content: {
-      type: String, // text message
+      type: String,
       default: "",
     },
     image: {
-      type: String, // URL if message is a photo
+      type: String,
       default: "",
     },
     isRead: {
       type: Boolean,
       default: false,
+    },
+    readAt: {
+      type: Date,
+      default: null,
+    },
+    isEdited: {
+      type: Boolean,
+      default: false,
+    },
+    editedAt: {
+      type: Date,
+      default: null,
     },
     deletedBySender: {
       type: Boolean,
@@ -33,11 +44,30 @@ const messageSchema = new mongoose.Schema(
       default: false,
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+  }
 );
 
-// #indexes for faster querying - optimized for getLatestVisibleMessageForUser $or query
-messageSchema.index({ sender: 1, receiver: 1, deletedBySender: 1, createdAt: -1 });
-messageSchema.index({ sender: 1, receiver: 1, deletedByReceiver: 1, createdAt: -1 });
+messageSchema.index({
+  sender: 1,
+  receiver: 1,
+  deletedBySender: 1,
+  createdAt: -1,
+});
 
-export default mongoose.model("Message", messageSchema);
+messageSchema.index({
+  sender: 1,
+  receiver: 1,
+  deletedByReceiver: 1,
+  createdAt: -1,
+});
+
+messageSchema.index({
+  sender: 1,
+  receiver: 1,
+  createdAt: -1,
+});
+
+const messageModel = mongoose.model("Message", messageSchema);
+export default messageModel;

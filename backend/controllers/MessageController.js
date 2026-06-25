@@ -195,8 +195,10 @@ const sendMessage = async (req, res) => {
     console.log("Checking room for receiverId:", receiverId, "roomId:", roomId);
     const room = io.sockets.adapter.rooms.get(roomId.toString());
     console.log("Room for receiverId:", receiverId, room);
+    let readAt = null;
     if (room && room.size > 0) {
     isRead = true;
+    readAt = new Date();
     }
 
     const newMessage = await messageModel.create({
@@ -204,7 +206,8 @@ const sendMessage = async (req, res) => {
       receiver: receiverId,
       content,
       image: imageUrl,   
-     isRead,   
+      isRead,         
+      readAt,
     });
     
     const canonicalTimestamp = newMessage.createdAt
@@ -280,7 +283,7 @@ const markMessagesAsRead = async (req, res) => {
     // Mark messages as read
     await messageModel.updateMany(
       { sender: friendId, receiver: userId, isRead: false },
-      { $set: { isRead: true } }
+      { $set: { isRead: true, readAt: new Date() } }
     );
 
     console.log(`Marked messages as read from ${friendId} to ${userId}`);
@@ -351,16 +354,10 @@ const deleteMessage = async (req, res) => {
       sender: deletedMessage.sender,
       receiver: deletedMessage.receiver,
     });
-
-    // Respond immediately to the client to reduce latency. Background tasks
-    // (Redis/unread count updates, last-message cache rebuild, and UPDATE_LAST_MESSAGE
-    // emits) run asynchronously and errors are logged.
-    res.status(200).json({ success: true });
-
-    return;
+    return res.status(200).json({ success: true });    
   } catch (error) {
     console.error("Error deleting message:", error);
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Failed to delete message",
     });
@@ -405,11 +402,14 @@ const editMessage = async (req, res) => {
     
     const updatedMessage = await messageModel.findByIdAndUpdate(
       messageId,
-      { content },
-      { new: true }
+      { content ,
+        isEdited: true,
+        editedAt: new Date()
+      },
+      { new: true },      
     );
     
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       updatedMessage,
     });
