@@ -40,6 +40,10 @@ const userSchema = new mongoose.Schema(
         ref: "User",
       },
     ],
+    lastSeen: {
+      type: Date,
+      default: Date.now,
+    },
     avatar: {
       type: String, // URL for profile photo
       default: "",
@@ -47,14 +51,6 @@ const userSchema = new mongoose.Schema(
     status: {
       type: String, // "Hey there! I am using ChatApp"
       default: "",
-    },
-    lastSeen: {
-      type: Date,
-      default: Date.now,
-    },
-    isOnline: {
-      type: Boolean,
-      default: false, // true if user is online
     },
     tokenVersion: {
       type: Number,

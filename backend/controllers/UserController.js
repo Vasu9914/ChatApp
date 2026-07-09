@@ -1,7 +1,6 @@
 import userModel from "../models/userModel.js";
 import jwt from "jsonwebtoken";
 import { v2 as cloudinary } from "cloudinary";
-import { redisClient } from "../config/redisClient.js";
 import mongoose from "mongoose";
 import { validateEmail, validateName } from "../utils/validation.js";
 import { getIO } from "../config/socket.js";
@@ -53,8 +52,7 @@ const SignUp = asyncHandler(async (req, res) => {
       name,
       email,
       password,
-      status: status || "Hey there! I am using ChatApp",
-      isOnline: true,
+      status: status || "Hey there! I am using ChatApp",      
     });
 
     await newUser.save();
@@ -106,11 +104,7 @@ const Login = asyncHandler(async (req, res) => {
     const user = await userModel
       .findOneAndUpdate(
         { email, password },
-        {
-          $set: {
-            isOnline: true,
-            lastSeen: Date.now(),
-          },
+        {        
           $inc: {
             tokenVersion: 1,
           },
@@ -126,20 +120,6 @@ const Login = asyncHandler(async (req, res) => {
         success: false,
         message: "Invalid email or password",
       });
-    }
-
-    // Set user as online in Redis with consistent payload shape.
-    try {
-      await redisClient.set(
-        `user:${user._id}:online`,
-        JSON.stringify({
-          isOnline: true,
-          lastSeen: new Date().toISOString(),
-        })
-      );
-      await redisClient.expire(`user:${user._id}:online`, 300);
-    } catch (error) {
-      console.error("Error setting user online in Redis:", error);
     }
 
     const token = jwt.sign(
@@ -282,9 +262,7 @@ const AddFriend = asyncHandler(async (req, res) => {
           name: user.name,
           email: user.email,
           avatar: user.avatar,
-          status: user.status,
-          isOnline: user.isOnline,
-          lastSeen: user.lastSeen,
+          status: user.status,          
         },
       });
       console.log("Emitted friendRequestReceived event to:", friend._id);
@@ -295,10 +273,7 @@ const AddFriend = asyncHandler(async (req, res) => {
           name: friend.name,
           email: friend.email,
           avatar: friend.avatar,
-          status: friend.status,
-          isOnline: friend.isOnline,
-
-          lastSeen: friend.lastSeen,
+          status: friend.status,          
         },
       });
       console.log("Emitted friendRequestSent event to:", userId);
@@ -359,118 +334,7 @@ const user = await userModel
   }
 });
 
-const changeOnlineStatus = asyncHandler(async (req, res) => {
-  const io = req.app.get("io");
-  const userId = req.user._id; // Get user ID from authenticated request
-  const { isOnline } = req.body || {};
 
-  try {
-    const user = await userModel.findById(userId);
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    user.isOnline = isOnline; // Store as boolean
-    user.lastSeen = new Date(); // Update last seen time
-    await user.save();
-
-    // Also update Redis for real-time status with consistent payload.
-    if (isOnline) {
-      await redisClient.set(
-        `user:${userId}:online`,
-        JSON.stringify({
-          isOnline: true,
-          lastSeen: new Date().toISOString(),
-        })
-      );
-      await redisClient.expire(`user:${userId}:online`, 300);
-    } else {
-      await redisClient.set(
-        `user:${userId}:online`,
-        JSON.stringify({
-          isOnline: false,
-          lastSeen: new Date().toISOString(),
-        })
-      );
-      await redisClient.expire(`user:${userId}:online`, 3600);
-    }
-
-    res.status(200).json({
-      success: true,
-      message: "Status updated successfully",
-      user: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        status: user.status,
-        isOnline: user.isOnline,
-        lastSeen: user.lastSeen,
-      },
-    });
-  } catch (error) {
-    console.error("Error changing status:", error);
-    res.status(500).json({
-      success: false,
-      message: "Internal server error",
-    });
-  }
-});
-
-const getOnlineStatus = asyncHandler(async (req, res) => {
-  try {
-    console.log("getOnlineStatus request received:", req.body);
-    const friendId = req.body?.friendId;
-    
-    if (!friendId) {
-      return res.status(400).json({
-        success: false,
-        message: "Friend ID is required"
-      });
-    }
-    
-    if (!mongoose.Types.ObjectId.isValid(friendId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid friend ID format"
-      });
-    }
-    
-    console.log("Fetching online status for friendId:", friendId);
-    const isOnlines = await redisClient.get(`user:${friendId}:online`);
-
-    if (!isOnlines) {
-      return res.status(200).json({
-        success: true,
-        friendId,
-        isOnline: false,
-        lastSeen: null,
-      });
-    }
-
-    const parsedStatus = JSON.parse(isOnlines);
-    // Backward compatibility for old values like "true".
-    const status =
-      typeof parsedStatus === "boolean"
-        ? { isOnline: parsedStatus, lastSeen: null }
-        : parsedStatus;
-
-    return res.status(200).json({
-      success: true,
-      friendId,
-      isOnline: Boolean(status?.isOnline),
-      lastSeen: status?.lastSeen || null,
-    });
-  } catch (error) {
-    console.error("Error fetching online status from Redis:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch online status",
-    });
-  }
-});
 
 // delete friend
 const deleteFriend = asyncHandler(async (req, res) => {
@@ -868,17 +732,19 @@ const acceptRequest = asyncHandler(async (req, res) => {
     requester.sentRequests = (requester.sentRequests || []).filter(id => id.toString() !== userId.toString());
     
     // Use MongoDB transaction to ensure atomicity - both saves succeed or both rollback
-    const session = await mongoose.startSession();
-    session.startTransaction();
-    try {
-      await user.save({ session });
-      await requester.save({ session });
-      await session.commitTransaction();
-    } catch (error) {
-      await session.abortTransaction();
-      throw error;
-    }
-    session.endSession();
+    await user.save();
+    await requester.save();
+    // const session = await mongoose.startSession();
+    // session.startTransaction();
+    // try {
+    //   await user.save({ session });
+    //   await requester.save({ session });
+    //   await session.commitTransaction();
+    // } catch (error) {
+    //   await session.abortTransaction();
+    //   throw error;
+    // }
+    // session.endSession();
     
     // Emit socket events to notify both users
     const io = req.app.get('io');
@@ -984,18 +850,20 @@ const rejectRequest = asyncHandler(async (req, res) => {
     user.pendingRequests = (user.pendingRequests || []).filter(id => id.toString() !== friendId);
     requester.sentRequests = (requester.sentRequests || []).filter(id => id.toString() !== userId.toString());
     
+    await user.save();
+    await requester.save();
     // Use MongoDB transaction to ensure atomicity - both saves succeed or both rollback
-    const session = await mongoose.startSession();
-    session.startTransaction();
-    try {
-      await user.save({ session });
-      await requester.save({ session });
-      await session.commitTransaction();
-    } catch (error) {
-      await session.abortTransaction();
-      throw error;
-    }
-    session.endSession();
+    // const session = await mongoose.startSession();
+    // session.startTransaction();
+    // try {
+    //   await user.save({ session });
+    //   await requester.save({ session });
+    //   await session.commitTransaction();
+    // } catch (error) {
+    //   await session.abortTransaction();
+    //   throw error;
+    // }
+    // session.endSession();
     
     // Emit socket event to notify the requester that their request was rejected
     const io = req.app.get('io');
@@ -1072,17 +940,19 @@ const cancelRequest = asyncHandler(async (req, res) => {
     friend.pendingRequests = (friend.pendingRequests || []).filter(id => id.toString() !== userId.toString());
 
     // Use transaction to ensure both saves succeed
-    const session = await mongoose.startSession();
-    session.startTransaction();
-    try {
-      await user.save({ session });
-      await friend.save({ session });
-      await session.commitTransaction();
-    } catch (error) {
-      await session.abortTransaction();
-      throw error;
-    }
-    session.endSession();
+    await user.save();
+    await friend.save();
+    // const session = await mongoose.startSession();
+    // session.startTransaction();
+    // try {
+    //   await user.save({ session });
+    //   await friend.save({ session });
+    //   await session.commitTransaction();
+    // } catch (error) {
+    //   await session.abortTransaction();
+    //   throw error;
+    // }
+    // session.endSession();
 
     // Notify the receiver in real-time to remove the pending request
     const io = req.app.get('io');
@@ -1183,10 +1053,8 @@ export {
   getFriends,
   AddFriend,
   getUserData,
-  changeOnlineStatus,
   deleteFriend,
   UpdateProfile,
-  getOnlineStatus,
   blockUser,
   unblockUser,
   getBlockedUsers,

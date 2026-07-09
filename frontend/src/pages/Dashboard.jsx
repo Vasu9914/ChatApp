@@ -5,6 +5,7 @@ import FriendList from "../components/FriendList.jsx";
 import BlockedUsers from "../components/BlockedUsers.jsx";
 import Requests from "../components/Requests.jsx";
 import { Outlet, useMatch, useNavigate } from "react-router-dom";
+import socket from "../services/socket.js";
 
 const Dashboard = () => {
   const { friendData } = useContext(UserContext);
@@ -16,6 +17,7 @@ const Dashboard = () => {
 
   const handleLogout = () => {
     localStorage.removeItem("token");
+    socket.disconnect(); // Disconnect the socket on logout
     navigate("/login");
   };
 
@@ -53,17 +55,7 @@ const Dashboard = () => {
               <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M5.121 17.804A8.966 8.966 0 0112 15c2.21 0 4.233.797 5.879 2.804M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
-            </button>
-
-            {/* New chat button */}
-            <button
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-500 transition"
-              title="New chat"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
-            </button>
+            </button>            
 
             {/* Logout button */}
             <button

@@ -52,7 +52,6 @@ const Login = asyncHandler(async (req, res) => {
   const user = await userModel.findOneAndUpdate(
     { email, password },
     {
-      $set: { isOnline: true, lastSeen: Date.now() },
       $inc: { tokenVersion: 1 },
     },
     { new: true }

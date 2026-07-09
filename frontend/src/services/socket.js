@@ -3,7 +3,6 @@ import { SOCKET_EVENTS } from "../utils/constants.js";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 const socket = io(backendUrl, {
-  autoConnect: true,
   transports: ["websocket", "polling"],
   upgrade: true,
   rememberUpgrade: true,
@@ -12,31 +11,26 @@ const socket = io(backendUrl, {
   reconnection: true,
   reconnectionDelay: 1000,
   reconnectionAttempts: 5,
-  maxReconnectionAttempts: 5,
+  autoConnect: false, // don't connect until we explicitly call connect()
+  auth: (cb) => {
+    cb({ token: localStorage.getItem("token") }); // re-reads token every time
+  },
 });
 
 socket.on(SOCKET_EVENTS.CONNECT, () => {
-  const userId = localStorage.getItem("userId");
-  if(userId) {
-    socket.emit("joinRoom", userId);
-  }  
+  console.log("Connected:", socket.id);
 });
 
 socket.on(SOCKET_EVENTS.DISCONNECT, (reason) => {
-  console.log(" Socket disconnected:", reason);
+  console.log("Socket disconnected:", reason);
 });
 
 socket.on("connect_error", (error) => {
-  console.error(" Socket connection error:", error.message);
-  console.error("Error details:", error);
+  console.error("Socket connection error:", error.message);
 });
 
 socket.on("reconnect", (attemptNumber) => {
-  console.log(" Socket reconnected after", attemptNumber, "attempts");
-});
-
-socket.on("reconnect_error", (error) => {
-  console.error(" Socket reconnection failed:", error);
+  console.log("Socket reconnected after", attemptNumber, "attempts");
 });
 
 export default socket;

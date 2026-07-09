@@ -1,5 +1,5 @@
 import dotenv from "dotenv";
-dotenv.config();  
+dotenv.config();
 
 import cors from "cors";
 import express from "express";
@@ -16,38 +16,47 @@ import userRoutes from "./routes/userRoute.js";
 import messageRouter from "./routes/messageRoute.js";
 import otpRouter from "./routes/otpRoute.js";
 import { registerSocketHandlers } from "./socket/socketHandlers.js";
+import { socketAuthMiddleware } from "./middleware/socketAuthMiddleware.js";
+
 connectDB();
 connectCloudinary();
+
 const app = express();
 const server = createServer(app);
+
+// CHANGED: no credentials needed with "*", so drop credentials: true here
+// (keeps "*" working without the browser rejecting it)
 const io = new Server(server, {
   cors: {
     origin: "*",
     methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true,
   },
 });
 
 // Set IO instance for use in controllers
 setIO(io);
 
+// CHANGED: same fix here — drop credentials: true while using "*"
 app.use(cors({
   origin: "*",
-  credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE"],
 }));
+
 app.use(express.json());
 
-app.set("io", io); // this is set so that we accress serversocket instance in controllers using req.app.get("io")
-// app.use("/api/user", userRouter);
+
+io.use(socketAuthMiddleware);
+
+app.set("io", io); // used to access socket instance in controllers via req.app.get("io")
+
 app.use("/api/messages", messageRouter);
 app.use("/api/otp", otpRouter);
-// app.use("/api/auth", AuthRouter);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/friends", friendRoutes);
 app.use("/api/block", blockRoutes);
 app.use("/api/status", statusRoutes);
+
 app.get("/", (req, res) => {
   res.json({ message: "Chat App Backend API" });
 });

@@ -35,7 +35,8 @@ const Chat = () => {
   const location = useLocation();
   const friend = location.state?.friend;
 
-  const [isOnline, setIsOnline] = useState(friend?.isOnline || false);
+  const [isOnline, setIsOnline] = useState(false);
+  const [lastSeen, setLastSeen] = useState(null);
   const [friendData, setFriendData] = useState(friend || null);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -148,11 +149,11 @@ const Chat = () => {
           prev.map((msg) =>
             msg._id === messageId
               ? {
-                  ...msg,
-                  content: editInput.trim(),
-                  isEdited: true,
-                  editedAt: res.editedAt || new Date().toISOString(),
-                }
+                ...msg,
+                content: editInput.trim(),
+                isEdited: true,
+                editedAt: res.editedAt || new Date().toISOString(),
+              }
               : msg
           )
         );
@@ -189,9 +190,10 @@ const Chat = () => {
     const fetchOnlineStatus = async () => {
       try {
         const res = await API.status.getOnlineStatus(friendId);
+        console.log("Fetched online status:", res);
         if (res.success) {
           setIsOnline(res.isOnline);
-          setFriendData((prev) => ({ ...prev, isOnline: res.isOnline }));
+          setLastSeen(res.lastSeen || null);
         }
       } catch (error) {
         console.error("Fetch online status failed:", error);
@@ -204,7 +206,7 @@ const Chat = () => {
   useEffect(() => {
     if (!userData || !friendId) return;
     const roomId = `${userData._id}_${friendId}`;
-    socket.emit("joinChatRoom", roomId);
+    socket.emit("joinChatRoom", roomId,friendId);
 
     const handleNewMessage = (msg) => {
       if (msg.sender === friendId && msg.receiver === userData._id) {
@@ -214,8 +216,7 @@ const Chat = () => {
 
     const handleChangeOnlineStatus = (data) => {
       if (data.userId === friendId) {
-        setIsOnline(data.isOnline);
-        setFriendData((prev) => ({ ...prev, isOnline: data.isOnline }));
+        setIsOnline(data.isOnline);        
       }
     };
 
@@ -297,7 +298,13 @@ const Chat = () => {
             <h2 className="font-semibold text-[15px] text-gray-900 leading-tight">
               {friendData?.name || "User"}
             </h2>
-            <p className="text-xs text-green-500">{isOnline ? "online" : "offline"}</p>
+            <p className="text-xs text-green-500">
+              {isOnline
+                ? "Online"
+                : lastSeen
+                  ? `Last seen at ${formatDateTime(lastSeen)}`
+                  : "Offline"}
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-1">

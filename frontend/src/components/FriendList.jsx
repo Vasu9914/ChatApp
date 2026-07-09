@@ -23,7 +23,7 @@ const FriendList = () => {
     console.log("Opening chat with friend:", friend);
     navigate(`/chat/${friend._id}`, { state: { friend } });
   };
-
+  
   
   const handleBlockUser = async (friendId) => {
     try {

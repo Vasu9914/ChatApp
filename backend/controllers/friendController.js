@@ -172,7 +172,7 @@ const deleteFriend = asyncHandler(async (req, res) => {
 		await friend.save();		
 		const updatedUser = await userModel
 		.findById(userId)
-		.populate("friends", "name email avatar isOnline lastSeen")
+		.populate("friends", "name email avatar  ")
 		.select("-password"); 
 
 		return res.status(200).json({
@@ -250,23 +250,25 @@ const acceptRequest = asyncHandler(async (req, res) => {
 		user.pendingRequests = (user.pendingRequests || []).filter((id) => id.toString() !== friendId);
 		requester.sentRequests = (requester.sentRequests || []).filter((id) => id.toString() !== userId.toString());
 
-		const session = await mongoose.startSession();
-		session.startTransaction();
-		try {
-			await user.save({ session });
-			await requester.save({ session });
-			await session.commitTransaction();
-		} catch (error) {
-			await session.abortTransaction();
-			throw error;
-		}
-		session.endSession();		
+		await user.save();
+		await requester.save();
+		// const session = await mongoose.startSession();
+		// session.startTransaction();
+		// try {
+		// 	await user.save({ session });
+		// 	await requester.save({ session });
+		// 	await session.commitTransaction();
+		// } catch (error) {
+		// 	await session.abortTransaction();
+		// 	throw error;
+		// }
+		// session.endSession();		
 
 		const updatedUser = await userModel.findById(userId).populate([
-			{ path: "friends", select: "name email avatar status isOnline" },
-			{ path: "blockedUsers", select: "name email avatar status isOnline" },
-			{ path: "pendingRequests", select: "name email avatar status isOnline" },
-			{ path: "sentRequests", select: "name email avatar status isOnline" },
+			{ path: "friends", select: "name email avatar status " },
+			{ path: "blockedUsers", select: "name email avatar status " },
+			{ path: "pendingRequests", select: "name email avatar status " },
+			{ path: "sentRequests", select: "name email avatar status " },
 		]);
 
 		return res.status(200).json({
@@ -338,24 +340,27 @@ const rejectRequest = asyncHandler(async (req, res) => {
 		user.pendingRequests = (user.pendingRequests || []).filter((id) => id.toString() !== friendId);
 		requester.sentRequests = (requester.sentRequests || []).filter((id) => id.toString() !== userId.toString());
 
-		const session = await mongoose.startSession();
-		session.startTransaction();
-		try {
-			await user.save({ session });
-			await requester.save({ session });
-			await session.commitTransaction();
-		} catch (error) {
-			await session.abortTransaction();
-			throw error;
-		}
-		session.endSession();
+		await user.save();
+		await requester.save();
+
+		// const session = await mongoose.startSession();
+		// session.startTransaction();
+		// try {
+		// 	await user.save({ session });
+		// 	await requester.save({ session });
+		// 	await session.commitTransaction();
+		// } catch (error) {
+		// 	await session.abortTransaction();
+		// 	throw error;
+		// }
+		// session.endSession();
 
 
 		const updatedUser = await userModel.findById(userId).populate([
-			{ path: "friends", select: "name email avatar status isOnline" },
-			{ path: "blockedUsers", select: "name email avatar status isOnline" },
-			{ path: "pendingRequests", select: "name email avatar status isOnline" },
-			{ path: "sentRequests", select: "name email avatar status isOnline" },
+			{ path: "friends", select: "name email avatar status " },
+			{ path: "blockedUsers", select: "name email avatar status " },
+			{ path: "pendingRequests", select: "name email avatar status " },
+			{ path: "sentRequests", select: "name email avatar status " },
 		]);
 
 		return res.status(200).json({
@@ -410,23 +415,25 @@ const cancelRequest = asyncHandler(async (req, res) => {
 
 		user.sentRequests = (user.sentRequests || []).filter((id) => id.toString() !== friendId.toString());
 		friend.pendingRequests = (friend.pendingRequests || []).filter((id) => id.toString() !== userId.toString());
+		await user.save();
+		await friend.save();
 
-		const session = await mongoose.startSession();
-		session.startTransaction();
-		try {
-			await user.save({ session });
-			await friend.save({ session });
-			await session.commitTransaction();
-		} catch (error) {
-			await session.abortTransaction();
-			throw error;
-		}
-		session.endSession();
+		// const session = await mongoose.startSession();
+		// session.startTransaction();
+		// try {
+		// 	await user.save({ session });
+		// 	await friend.save({ session });
+		// 	await session.commitTransaction();
+		// } catch (error) {
+		// 	await session.abortTransaction();
+		// 	throw error;
+		// }
+		// session.endSession();
 		const updatedUser = await userModel.findById(userId).populate([
-			{ path: "friends", select: "name email avatar status isOnline" },
-			{ path: "blockedUsers", select: "name email avatar status isOnline" },
-			{ path: "pendingRequests", select: "name email avatar status isOnline" },
-			{ path: "sentRequests", select: "name email avatar status isOnline" },
+			{ path: "friends", select: "name email avatar status " },
+			{ path: "blockedUsers", select: "name email avatar status " },
+			{ path: "pendingRequests", select: "name email avatar status " },
+			{ path: "sentRequests", select: "name email avatar status " },
 		]);
 
 		return res.status(200).json({
@@ -447,7 +454,7 @@ const getAllRequests = asyncHandler(async (req, res) => {
 	try {
 		const userId = req.user._id;
 
-		const user = await userModel.findById(userId).populate("pendingRequests", "name email avatar status isOnline").populate("sentRequests", "name email avatar status isOnline");
+		const user = await userModel.findById(userId).populate("pendingRequests", "name email avatar status ").populate("sentRequests", "name email avatar status ");
 		if (!user) {
 			return res.status(404).json({
 				success: false,

@@ -3,7 +3,8 @@ import { AiFillEye, AiFillEyeInvisible } from "react-icons/ai";
 import { Link } from "react-router-dom";
 import API from "../api/index.js";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
-
+import socket from "../services/socket.js";
+import { useEffect } from "react";
 const Login = () => {
   const { navigate, setToken, token } = useContext(GlobalContext);
   const [formData, setFormData] = useState({
@@ -12,6 +13,13 @@ const Login = () => {
   });
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+
+  useEffect(() => {
+    if (token) {
+      navigate("/");
+    }
+  }, [token, navigate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -24,6 +32,8 @@ const Login = () => {
     try {
       const response = await API.auth.login(formData);
       setToken(response.token);
+      localStorage.setItem("token", response.token);
+      socket.connect(); // Connect the socket after successful login
       navigate("/");
     } catch (error) {
       console.error(error);
