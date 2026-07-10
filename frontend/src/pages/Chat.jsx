@@ -58,7 +58,22 @@ const Chat = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  useEffect(() => { scrollToBottom(); }, [messages]);
+  useEffect(() => {
+  if (page === 0) scrollToBottom();
+}, [messages]);
+const handleScroll = async (e) => {
+  const container = e.target;
+  if (container.scrollTop === 0 && hasMore) {
+    const prevHeight = container.scrollHeight;
+    const nextPage = page + 1;
+    setPage(nextPage);
+    await fetchMessages(nextPage);
+    // after messages prepended and DOM updated:
+    requestAnimationFrame(() => {
+      container.scrollTop = container.scrollHeight - prevHeight;
+    });
+  }
+};
 
   useEffect(() => {
     if (location.state?.friend) {
@@ -89,13 +104,7 @@ const Chat = () => {
     fetchMessages(0);
   }, [friendId]);
 
-  const handleScroll = (e) => {
-    if (e.target.scrollTop === 0 && hasMore) {
-      const nextPage = page + 1;
-      setPage(nextPage);
-      fetchMessages(nextPage);
-    }
-  };
+  
 
   const markMessagesAsRead = async () => {
     try {

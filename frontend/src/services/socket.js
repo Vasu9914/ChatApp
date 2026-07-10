@@ -11,7 +11,7 @@ const socket = io(backendUrl, {
   reconnection: true,
   reconnectionDelay: 1000,
   reconnectionAttempts: 5,
-  autoConnect: false, // don't connect until we explicitly call connect()
+  autoConnect: false, 
   auth: (cb) => {
     cb({ token: localStorage.getItem("token") }); // re-reads token every time
   },
@@ -25,8 +25,8 @@ socket.on(SOCKET_EVENTS.DISCONNECT, (reason) => {
   console.log("Socket disconnected:", reason);
 });
 
-socket.on("connect_error", (error) => {
-  console.error("Socket connection error:", error.message);
+socket.on("connect_error", (error) => {  
+  console.error("Socket connection error:", error.message);  
 });
 
 socket.on("reconnect", (attemptNumber) => {

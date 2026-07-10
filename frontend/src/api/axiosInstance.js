@@ -35,6 +35,7 @@ axiosInstance.interceptors.response.use(
     const status = error.response?.status;
     const message = error.response?.data?.message;
     const requestUrl = error.config?.url || "";
+    console.error("Axios error:", { status, message, requestUrl });
 
     if (status === 401 && !isAuthEndpoint(requestUrl)) {
       if (!isRedirecting) {

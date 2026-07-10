@@ -17,7 +17,7 @@ const Dashboard = () => {
 
   const handleLogout = () => {
     localStorage.removeItem("token");
-    socket.disconnect(); // Disconnect the socket on logout
+    socket.disconnect(); 
     navigate("/login");
   };
 
