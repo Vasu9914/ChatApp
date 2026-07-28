@@ -23,6 +23,13 @@ const blockUser = asyncHandler(async (req, res) => {
       });
     }
 
+    if (friendId.toString() === userId.toString()) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot block yourself",
+      });
+    }
+
     const user = await userModel.findById(userId);
     const friend = await userModel.findById(friendId);
     if (!user || !friend) {
@@ -39,20 +46,25 @@ const blockUser = asyncHandler(async (req, res) => {
       });
     }
 
+    // --- Clean up USER's side ---
     user.blockedUsers = user.blockedUsers || [];
     user.blockedUsers.push(friendId);
     user.friends = (user.friends || []).filter((id) => id.toString() !== friendId.toString());
     user.pendingRequests = (user.pendingRequests || []).filter((id) => id.toString() !== friendId.toString());
     user.sentRequests = (user.sentRequests || []).filter((id) => id.toString() !== friendId.toString());
 
+    // --- Clean up FRIEND's side (the missing piece) --                                                            -
+    friend.friends = (friend.friends || []).filter((id) => id.toString() !== userId.toString());
+    friend.pendingRequests = (friend.pendingRequests || []).filter((id) => id.toString() !== userId.toString());
+    friend.sentRequests = (friend.sentRequests || []).filter((id) => id.toString() !== userId.toString());
+
     await user.save();
+    await friend.save(); // ⚠️ was missing before
 
     const updatedUser = await userModel.findById(userId).populate([
       { path: "friends", select: "name email avatar status" },
       { path: "blockedUsers", select: "name email avatar status" },
     ]);
-
-
 
     return res.status(200).json({
       success: true,
@@ -102,13 +114,10 @@ const unblockUser = asyncHandler(async (req, res) => {
       });
     }
 
-    user.blockedUsers = user.blockedUsers || [];
+    // Just remove from blockedUsers — do NOT re-add to friends.
+    // Unblocking restores the ABILITY to interact, not the friendship itself.
+    // A fresh friend request is required to become friends again.
     user.blockedUsers.pull(friendId);
-    user.friends = user.friends || [];
-    if (!user.friends.includes(friendId)) {
-      user.friends.push(friendId);
-    }
-
     await user.save();
 
     const updatedUser = await userModel.findById(userId).populate([
@@ -116,7 +125,9 @@ const unblockUser = asyncHandler(async (req, res) => {
       { path: "blockedUsers", select: "name email avatar status" },
     ]);
 
-    
+    getIO().to(friendId.toString()).emit(SOCKET_EVENTS.USER_UNBLOCKED, {
+      unblockedBy: userId,
+    });
 
     return res.status(200).json({
       success: true,

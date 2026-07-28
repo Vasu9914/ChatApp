@@ -306,7 +306,7 @@ const markMessagesAsRead = async (req, res) => {
 
 const deleteMessage = async (req, res) => {
   try {
-    const { messageId } = req.body || {};
+    const { messageId, deleteType = "FOR_ME" } = req.body || {};
     const userId = req.user._id;
     
     if (!messageId) {
@@ -323,7 +323,6 @@ const deleteMessage = async (req, res) => {
       });
     }
     
-    console.log("Deleting message with ID:", messageId);
     const io = req.app.get("io");
 
     // Find the message first
@@ -335,26 +334,69 @@ const deleteMessage = async (req, res) => {
       });
     }
 
-    // Check if user is the sender of the message BEFORE deleting
-    if (message.sender.toString() !== userId.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: "You can only delete your own messages",
+    const senderId = message.sender.toString();
+    const receiverId = message.receiver.toString();
+    const isSender = senderId === userId.toString();
+    const isReceiver = receiverId === userId.toString();
+
+    // Delete for everyone is a hard delete, so only the sender can use it.
+    if (deleteType === "FOR_EVERYONE") {
+      if (!isSender) {
+        return res.status(403).json({
+          success: false,
+          message: "You can only delete your own messages for everyone",
+        });
+      }
+      await messageModel.findByIdAndDelete(messageId);
+
+      // Keep the existing socket event so the other user's open chat updates immediately.
+      io.to(receiverId).emit(SOCKET_EVENTS.MESSAGE_DELETED, {
+        messageId,
+        sender: message.sender,
+        receiver: message.receiver,
+        deleteType,
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Message deleted for everyone",
       });
     }
 
-    // Now delete the message after authorization check
-    const deletedMessage = await messageModel.findByIdAndDelete(messageId);
-    const senderId = deletedMessage.sender.toString();
-    const receiverId = deletedMessage.receiver.toString();
+    // Delete for me is a soft delete that depends on which side is deleting.
+    if (!isSender && !isReceiver) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete messages in your chat",
+      });
+    }
 
-    console.log("Message deleted:", deletedMessage);
-    io.to(receiverId).emit(SOCKET_EVENTS.MESSAGE_DELETED, {
+    const update = isSender
+      ? { $set: { deletedBySender: true } }
+      : { $set: { deletedByReceiver: true } };
+
+    const updatedMessage = await messageModel.findByIdAndUpdate(
       messageId,
-      sender: deletedMessage.sender,
-      receiver: deletedMessage.receiver,
-    });
-    return res.status(200).json({ success: true });    
+      update,
+      { new: true }
+    );
+
+    if (!updatedMessage) {
+      return res.status(404).json({
+        success: false,
+        message: "Message not found",
+      });
+    }
+
+    // If both sides have deleted the message for themselves, remove it permanently.
+    if (updatedMessage.deletedBySender && updatedMessage.deletedByReceiver) {
+      await messageModel.findByIdAndDelete(messageId);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Message deleted for you",
+    });    
   } catch (error) {
     console.error("Error deleting message:", error);
     return res.status(500).json({
@@ -408,6 +450,13 @@ const editMessage = async (req, res) => {
       },
       { new: true },      
     );
+
+    req.app.get("io").to(message.receiver.toString()).emit(SOCKET_EVENTS.MESSAGE_EDITED, {
+      messageId,
+      content: updatedMessage.content,
+      isEdited: updatedMessage.isEdited,
+      editedAt: updatedMessage.editedAt,
+    });
     
     return res.status(200).json({
       success: true,

@@ -68,6 +68,23 @@ const Requests = () => {
     }
   };
 
+  const handleCancel = async (id) => {
+    setLoadingId(id);
+    try {
+      const res = await API.friend.cancelRequest(id);
+      if (res.success) {
+        setUserData((prev) => ({
+          ...prev,
+          sentRequests: prev.sentRequests.filter((u) => u._id !== id),
+        }));
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingId(null);
+    }
+  };
+
   return (
     <div className="flex flex-col h-full">
 
@@ -186,10 +203,20 @@ const Requests = () => {
                     <p className="text-sm font-semibold text-gray-900 truncate">{user.name}</p>
                     <p className="text-xs text-gray-400 truncate">{user.email}</p>
                   </div>
-                  <span className="flex items-center gap-1.5 text-xs text-amber-500 bg-amber-50 border border-amber-100 px-2.5 py-1 rounded-full flex-shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                    Pending
-                  </span>
+                  <button
+                    onClick={() => handleCancel(user._id)}
+                    disabled={loadingId === user._id}
+                    className="flex items-center gap-1 bg-gray-900 hover:bg-gray-800 disabled:opacity-50 text-white text-xs font-medium px-3 py-1.5 rounded-full transition active:scale-95"
+                  >
+                    {loadingId === user._id ? (
+                      <span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    )}
+                    Cancel
+                  </button>
                 </div>
               ))
             )}

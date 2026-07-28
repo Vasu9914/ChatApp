@@ -26,12 +26,12 @@ export const sendMessage = async ({ receiverId, content, image }) => {
   return res.data; 
 };
 
-// Delete a message
-export const deleteMessage = async (messageId) => {
+// Delete a message with either soft-delete or hard-delete semantics.
+export const deleteMessage = async (messageId, deleteType = "FOR_ME") => {
   const res = await axiosInstance.delete("/api/messages/deletemessage", {
-    data: { messageId }, 
+    data: { messageId, deleteType }, 
   });
-  return res.data.success; 
+  return res.data; 
 };
 
 //  Edit a message

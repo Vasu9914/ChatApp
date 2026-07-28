@@ -4,6 +4,13 @@ import asyncHandler from "../utils/asyncHandler.js";
 import { getIO } from "../config/socket.js";
 import { SOCKET_EVENTS } from "../constants/socketEvents.js";
 
+
+const POPULATE_FIELDS = [
+  { path: "friends", select: "name email avatar status" },
+  { path: "blockedUsers", select: "name email avatar status" },
+  { path: "pendingRequests", select: "name email avatar status" },
+  { path: "sentRequests", select: "name email avatar status" },
+];
 const getFriends = asyncHandler(async (req, res) => {
 	const userId = req.user._id;
 
@@ -94,10 +101,10 @@ const AddFriend = asyncHandler(async (req, res) => {
 			});
 		}
 
-		if (friend.pendingRequests && friend.pendingRequests.includes(user._id)) {
+		if(user.pendingRequests && user.pendingRequests.includes(friend._id)) {
 			return res.status(400).json({
 				success: false,
-				message: "Friend request already pending",
+				message: "This user has already sent you a friend request. Accept their request instead.",
 			});
 		}
 
@@ -158,6 +165,13 @@ const deleteFriend = asyncHandler(async (req, res) => {
 		if (!user) {
 			return res.status(404).json({ success: false, message: "User not found" });
 		}
+
+		if(user.blockedUsers && user.blockedUsers.includes(friendId)) {
+			return res.status(400).json({
+				success: false,
+				message:"you blocked this user so you cannot delete them from your friend list. Unblock them first to remove them from your friend list.",
+			});
+		}						
 
 		if (!user.friends || !user.friends.includes(friendId)) {
 			return res.status(400).json({
@@ -221,24 +235,20 @@ const acceptRequest = asyncHandler(async (req, res) => {
 			});
 		}
 
-		if ((user.blockedUsers || []).includes(friendId)) {
-			return res.status(400).json({
-				success: false,
-				message: "You have blocked this user. Unblock them first to accept their request",
-			});
-		}
-
-		if ((requester.blockedUsers || []).includes(userId)) {
-			return res.status(400).json({
-				success: false,
-				message: "This user has blocked you. Their requests cannot be accepted",
-			});
-		}
-
 		if ((user.friends || []).includes(friendId)) {
 			return res.status(400).json({
 				success: false,
 				message: "This user is already in your friend list",
+			});
+		}
+		const hasPendingRequest = user.pendingRequests.some(id =>
+			id.equals(friendId)
+		);
+
+		if (!hasPendingRequest) {
+			return res.status(400).json({
+				success: false,
+				message: "No pending friend request found.",
 			});
 		}
 
@@ -252,23 +262,10 @@ const acceptRequest = asyncHandler(async (req, res) => {
 
 		await user.save();
 		await requester.save();
-		// const session = await mongoose.startSession();
-		// session.startTransaction();
-		// try {
-		// 	await user.save({ session });
-		// 	await requester.save({ session });
-		// 	await session.commitTransaction();
-		// } catch (error) {
-		// 	await session.abortTransaction();
-		// 	throw error;
-		// }
-		// session.endSession();		
+		
 
 		const updatedUser = await userModel.findById(userId).populate([
-			{ path: "friends", select: "name email avatar status " },
-			{ path: "blockedUsers", select: "name email avatar status " },
-			{ path: "pendingRequests", select: "name email avatar status " },
-			{ path: "sentRequests", select: "name email avatar status " },
+			POPULATE_FIELDS
 		]);
 
 		return res.status(200).json({
@@ -317,23 +314,13 @@ const rejectRequest = asyncHandler(async (req, res) => {
 			});
 		}
 
-		if ((user.friends || []).includes(friendId)) {
+		const hasPendingRequest = user.pendingRequests.some(id =>
+			id.equals(friendId)
+		);
+		if(!hasPendingRequest) {
 			return res.status(400).json({
 				success: false,
-				message: "This user is already in your friend list",
-			});
-		}
-
-		if ((user.blockedUsers || []).includes(friendId)) {
-			user.pendingRequests = (user.pendingRequests || []).filter((id) => id.toString() !== friendId);
-			requester.sentRequests = (requester.sentRequests || []).filter((id) => id.toString() !== userId.toString());
-			await user.save();
-			await requester.save();
-
-			return res.status(200).json({
-				success: true,
-				message: "Request rejected (blocked user auto-rejected)",
-				user,
+				message: "No pending friend request found.",
 			});
 		}
 
@@ -343,24 +330,10 @@ const rejectRequest = asyncHandler(async (req, res) => {
 		await user.save();
 		await requester.save();
 
-		// const session = await mongoose.startSession();
-		// session.startTransaction();
-		// try {
-		// 	await user.save({ session });
-		// 	await requester.save({ session });
-		// 	await session.commitTransaction();
-		// } catch (error) {
-		// 	await session.abortTransaction();
-		// 	throw error;
-		// }
-		// session.endSession();
 
 
 		const updatedUser = await userModel.findById(userId).populate([
-			{ path: "friends", select: "name email avatar status " },
-			{ path: "blockedUsers", select: "name email avatar status " },
-			{ path: "pendingRequests", select: "name email avatar status " },
-			{ path: "sentRequests", select: "name email avatar status " },
+			POPULATE_FIELDS
 		]);
 
 		return res.status(200).json({
@@ -418,22 +391,8 @@ const cancelRequest = asyncHandler(async (req, res) => {
 		await user.save();
 		await friend.save();
 
-		// const session = await mongoose.startSession();
-		// session.startTransaction();
-		// try {
-		// 	await user.save({ session });
-		// 	await friend.save({ session });
-		// 	await session.commitTransaction();
-		// } catch (error) {
-		// 	await session.abortTransaction();
-		// 	throw error;
-		// }
-		// session.endSession();
 		const updatedUser = await userModel.findById(userId).populate([
-			{ path: "friends", select: "name email avatar status " },
-			{ path: "blockedUsers", select: "name email avatar status " },
-			{ path: "pendingRequests", select: "name email avatar status " },
-			{ path: "sentRequests", select: "name email avatar status " },
+			POPULATE_FIELDS
 		]);
 
 		return res.status(200).json({

@@ -50,6 +50,8 @@ const Chat = () => {
 
   // ── Info tooltip state ──
   const [infoMsgId, setInfoMsgId] = useState(null);
+  // Tracks the message whose delete menu is currently open.
+  const [deleteMenuMsgId, setDeleteMenuMsgId] = useState(null);
 
   const messagesEndRef = useRef(null);
   const editInputRef = useRef(null);
@@ -141,6 +143,7 @@ const handleScroll = async (e) => {
     setEditingId(msg._id);
     setEditInput(msg.content);
     setInfoMsgId(null);
+    setDeleteMenuMsgId(null);
     setTimeout(() => editInputRef.current?.focus(), 50);
   };
 
@@ -175,10 +178,14 @@ const handleScroll = async (e) => {
   };
 
   // ── Delete message ──
-  const handleDelete = async (messageId) => {
+  const handleDelete = async (messageId, deleteType = "FOR_ME") => {
     try {
-      await API.message.deleteMessage(messageId);
-      setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
+      const res = await API.message.deleteMessage(messageId, deleteType);
+      if (res?.success) {
+        // Remove the message immediately from the current chat view.
+        setMessages((prev) => prev.filter((msg) => msg._id !== messageId));
+        setDeleteMenuMsgId(null);
+      }
     } catch (error) {
       console.error("Delete failed:", error);
     }
@@ -214,12 +221,19 @@ const handleScroll = async (e) => {
   // ── Socket events ──
   useEffect(() => {
     if (!userData || !friendId) return;
-    const roomId = `${userData._id}_${friendId}`;
-    socket.emit("joinChatRoom", roomId,friendId);
+  
+    const joinRoom = () => {
+    socket.emit("joinChatRoom", friendId);
+  };
+
+  if (socket.connected) joinRoom();
+   socket.on("connect", joinRoom);
 
     const handleNewMessage = (msg) => {
       if (msg.sender === friendId && msg.receiver === userData._id) {
+        if(!messages.some((m) => m._id === msg._id)) {
         setMessages((prev) => [...prev, msg]);
+        }
       }
     };
 
@@ -272,18 +286,22 @@ const handleScroll = async (e) => {
       socket.off("messagesRead", handleMessagesRead);
       socket.off("messageDeleted", handleMessageDeleted);
       socket.off("messageEdited", handleMessageEdited);
-      socket.emit("leaveChatRoom", roomId);
+      socket.emit("leaveChatRoom", friendId);
+       socket.off("connect", joinRoom);
     };
   }, [userData, friendId]);
 
   // ── Close info panel on outside click ──
   useEffect(() => {
-    const handler = () => setInfoMsgId(null);
-    if (infoMsgId) {
+    const handler = () => {
+      setInfoMsgId(null);
+      setDeleteMenuMsgId(null);
+    };
+    if (infoMsgId || deleteMenuMsgId) {
       document.addEventListener("click", handler);
     }
     return () => document.removeEventListener("click", handler);
-  }, [infoMsgId]);
+  }, [infoMsgId, deleteMenuMsgId]);
 
   if (loading) {
     return (
@@ -352,6 +370,7 @@ const handleScroll = async (e) => {
             const isMe = msg.sender !== friendId;
             const isEditingThis = editingId === msg._id;
             const isInfoOpen = infoMsgId === msg._id;
+            const isDeleteMenuOpen = deleteMenuMsgId === msg._id;
 
             return (
               <div
@@ -359,46 +378,83 @@ const handleScroll = async (e) => {
                 className={`flex flex-col ${isMe ? "items-end" : "items-start"} group`}
               >
                 {/* ── Action buttons (my messages only) ── */}
-                {isMe && (
-                  <div className="flex gap-1 mb-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-                    {/* Edit button */}
-                    <button
-                      onClick={() => startEdit(msg)}
-                      className="text-[10px] px-2 py-0.5 rounded-full border border-gray-200 bg-white text-gray-500 hover:bg-gray-100 flex items-center gap-1 transition"
-                      title="Edit message"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
-                      Edit
-                    </button>
+                <div className="flex gap-1 mb-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                  {isMe && (
+                    <>
+                      {/* Edit button */}
+                      <button
+                        onClick={() => startEdit(msg)}
+                        className="text-[10px] px-2 py-0.5 rounded-full border border-gray-200 bg-white text-gray-500 hover:bg-gray-100 flex items-center gap-1 transition"
+                        title="Edit message"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        Edit
+                      </button>
 
-                    {/* Info button */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setInfoMsgId(isInfoOpen ? null : msg._id);
-                        setEditingId(null);
-                      }}
-                      className="text-[10px] px-2 py-0.5 rounded-full border border-gray-200 bg-white text-gray-500 hover:bg-gray-100 flex items-center gap-1 transition"
-                      title="Message info"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      Info
-                    </button>
+                      {/* Info button */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInfoMsgId(isInfoOpen ? null : msg._id);
+                          setDeleteMenuMsgId(null);
+                          setEditingId(null);
+                        }}
+                        className="text-[10px] px-2 py-0.5 rounded-full border border-gray-200 bg-white text-gray-500 hover:bg-gray-100 flex items-center gap-1 transition"
+                        title="Message info"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Info
+                      </button>
+                    </>
+                  )}
 
-                    {/* Delete button */}
+                  {/* Delete button opens the delete menu for either side of the chat. */}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleteMenuMsgId(isDeleteMenuOpen ? null : msg._id);
+                      setInfoMsgId(null);
+                      setEditingId(null);
+                    }}
+                    className="text-[10px] px-2 py-0.5 rounded-full border border-red-200 bg-white text-red-400 hover:bg-red-50 flex items-center gap-1 transition"
+                    title="Delete message"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    Delete
+                  </button>
+                </div>
+
+                {/* Delete menu keeps the current behavior but adds "for me" and "for everyone" choices. */}
+                {deleteMenuMsgId === msg._id && (
+                  <div
+                    className={`mb-1 w-44 rounded-xl border border-gray-100 bg-white shadow-lg p-1 ${isMe ? "self-end" : "self-start"}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <button
-                      onClick={() => handleDelete(msg._id)}
-                      className="text-[10px] px-2 py-0.5 rounded-full border border-red-200 bg-white text-red-400 hover:bg-red-50 flex items-center gap-1 transition"
-                      title="Delete message"
+                      onClick={() => handleDelete(msg._id, "FOR_ME")}
+                      className="w-full text-left text-xs px-3 py-2 rounded-lg hover:bg-gray-50 text-gray-700"
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                      Delete
+                      Delete for Me
+                    </button>
+                    {isMe && (
+                      <button
+                        onClick={() => handleDelete(msg._id, "FOR_EVERYONE")}
+                        className="w-full text-left text-xs px-3 py-2 rounded-lg hover:bg-red-50 text-red-500"
+                      >
+                        Delete for Everyone
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setDeleteMenuMsgId(null)}
+                      className="w-full text-left text-xs px-3 py-2 rounded-lg hover:bg-gray-50 text-gray-500"
+                    >
+                      Cancel
                     </button>
                   </div>
                 )}
