@@ -59,7 +59,7 @@ const blockUser = asyncHandler(async (req, res) => {
     friend.sentRequests = (friend.sentRequests || []).filter((id) => id.toString() !== userId.toString());
 
     await user.save();
-    await friend.save(); // ⚠️ was missing before
+    await friend.save(); 
 
     const updatedUser = await userModel.findById(userId).populate([
       { path: "friends", select: "name email avatar status" },

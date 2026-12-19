@@ -1,51 +1,20 @@
 import userModel from "../models/userModel.js";
-import OTP from "../models/otpModel.js";
-import { sendOtpEmail } from "../services/emailService.js";
+import { sendPasswordResetEmail } from "../services/emailService.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { SOCKET_EVENTS } from "../constants/socketEvents.js";
 import jwt from "jsonwebtoken";
 
-const storeOTP = asyncHandler(async (req, res) => {
-  const { email } = req.body;
+const sendResetLink = asyncHandler(async (req, res) => {
+  const email = req.body?.email?.trim().toLowerCase();
 
-  // Check if user exists
+  if (!email) {
+    return res.status(400).json({ success: false, message: "Email is required" });
+  }
+
   const user = await userModel.findOne({ email });
   if (!user) {
     return res.status(404).json({ success: false, message: "User not found" });
   }
-
-  // Generate 6-digit OTP
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-  // Save OTP in DB (remove old OTPs for this email first)
-  await OTP.deleteMany({ email });
-  const otpDoc = new OTP({ email, otp });
-  await otpDoc.save();
-  console.log("OTP stored in database:", otp);
-  // Send OTP email
-  await sendOtpEmail(email, otp);
-  console.log("OTP sent to email:", email);
-  return res.json({ success: true, message: "OTP sent to your email" });
-});
-
-const verifyOTP = asyncHandler(async (req, res) => {
-  const { email, otp } = req.body;
-
-  if (!email || !otp)
-    return res.status(400).json({ message: "Email and OTP required" });
-
-  // Find OTP in DB
-  const otpDoc = await OTP.findOne({ email, otp });
-  if (!otpDoc) return res.status(400).json({ message: "Invalid OTP" });
-
-  const isExpired = Date.now() - otpDoc.createdAt.getTime() > 10 * 60 * 1000;
-  if (isExpired) {
-    await OTP.deleteOne({ _id: otpDoc._id }); // Remove expired OTP
-    return res.status(400).json({ message: "OTP expired" });
-  }
-
-  // OTP is valid
-  await OTP.deleteMany({ email });
 
   const resetToken = jwt.sign(
     {
@@ -56,10 +25,14 @@ const verifyOTP = asyncHandler(async (req, res) => {
     { expiresIn: "10m" }
   );
 
+  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+
+  await sendPasswordResetEmail(email, resetLink);
+
   return res.json({
     success: true,
-    message: "OTP verified successfully",
-    resetToken,
+    message: "Password reset link sent to your email",
   });
 });
 
@@ -81,14 +54,14 @@ const resetPassword = asyncHandler(async (req, res) => {
   } catch (error) {
     return res.status(401).json({
       success: false,
-      message: "Reset session expired. Please verify your OTP again.",
+      message: "Reset link expired. Please request a new one.",
     });
   }
 
   if (tokenPayload?.purpose !== "password-reset" || !tokenPayload?.email) {
     return res.status(401).json({
       success: false,
-      message: "Invalid reset session. Please verify your OTP again.",
+      message: "Invalid reset link. Please request a new one.",
     });
   }
 
@@ -118,4 +91,4 @@ const resetPassword = asyncHandler(async (req, res) => {
   });
 });
 
-export { storeOTP, verifyOTP, resetPassword };
+export { sendResetLink, resetPassword };

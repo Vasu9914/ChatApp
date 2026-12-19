@@ -412,8 +412,8 @@ const UpdateProfile = asyncHandler(async (req, res) => {
   try {
     const userId = req.user._id; 
     const { name, email, status } = req.body || {};
-
-    if (!name && !status ) {
+    console.log("name ", name, " status ", status);
+    if (name === undefined && status === undefined && !req.file) {
       return res.status(400).json({
         success: false,
         message: "At least one field (name or status) is required to update profile",
@@ -428,8 +428,8 @@ const UpdateProfile = asyncHandler(async (req, res) => {
       });
     }
 
-    user.name = name;
-    user.status = status || user.status; // Update status if provided
+    if (name !== undefined) user.name = name;
+    if (status !== undefined) user.status = status;
     console.log("req.file:", req.file); 
 
     // Handle avatar upload if file is provided
@@ -441,18 +441,19 @@ const UpdateProfile = asyncHandler(async (req, res) => {
       user.avatar = result.secure_url; // Save the avatar URL
       console.log("Avatar uploaded to Cloudinary:", result.secure_url);
     }
+    
+    const upadatuser = await user.save();
 
-    await user.save();
-
-    res.status(200).json({
+    console.log("updatuser ",upadatuser)
+    return res.status(200).json({
       success: true,
       message: "Profile updated successfully",
       user: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        status: user.status,
-        avatar: user.avatar,
+        _id: upadatuser._id,
+        name: upadatuser.name,
+        email: upadatuser.email,
+        status: upadatuser.status,
+        avatar: upadatuser.avatar,
       },
     });
   } catch (error) {
