@@ -1,10 +1,10 @@
 import { useContext, useState } from "react";
+import { GoogleLogin } from "@react-oauth/google";
 import { AiFillEye, AiFillEyeInvisible } from "react-icons/ai";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import API from "../api/index.js";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
 import socket from "../services/socket.js";
-import { useEffect } from "react";
 const Login = () => {
   const { navigate, setToken, token } = useContext(GlobalContext);
   const [formData, setFormData] = useState({
@@ -13,13 +13,11 @@ const Login = () => {
   });
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
-
-  useEffect(() => {
-    if (token) {
-      navigate("/");
-    }
-  }, [token, navigate]);
+  if (token) {
+    return <Navigate to="/" replace />;
+  }
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -39,6 +37,23 @@ const Login = () => {
       console.error(error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleSuccess = async ({ credential }) => {
+    if (!credential) return;
+
+    setGoogleLoading(true);
+    try {
+      const response = await API.auth.googleLogin(credential);
+      setToken(response.token);
+      localStorage.setItem("token", response.token);
+      socket.connect();
+      navigate("/");
+    } catch (error) {
+      console.error("Google login failed:", error);
+    } finally {
+      setGoogleLoading(false);
     }
   };
   const textcolor ="text-blue-500" ;
@@ -118,6 +133,23 @@ const Login = () => {
               "Sign In"
             )}
           </button>
+
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-gray-300" />
+            <span className="text-sm text-gray-500">OR</span>
+            <div className="h-px flex-1 bg-gray-300" />
+          </div>
+
+          <div className="flex justify-center">
+            {googleLoading ? (
+              <span className="text-sm text-gray-500">Signing in with Google...</span>
+            ) : (
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => console.error("Google login failed")}
+              />
+            )}
+          </div>
 
           {/* Links */}
           <div className="space-y-3 mt-6">

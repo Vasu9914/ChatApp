@@ -1,11 +1,14 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useEffect } from "react";
+import { GoogleLogin } from "@react-oauth/google";
+import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import { UserContext } from "../contexts/UserContext";
 import { getInitials } from "../utils/helpers.js";
 import API from "../api/index.js";
 
 const Profile = () => {
-  const { userData } = useContext(UserContext);
+  const { userData, setUserData } = useContext(UserContext);
+  console.log("userdata ",userData);
   const navigate = useNavigate();
 
   const [isEditing, setIsEditing] = useState(false);
@@ -13,6 +16,14 @@ const Profile = () => {
   const [name, setName] = useState(userData?.name || "");
   const [status, setStatus] = useState(userData?.status || "");
   const [avatar, setAvatar] = useState(null);
+  const [isLinkingGoogle, setIsLinkingGoogle] = useState(false);
+
+  useEffect(() => {
+    if (!isEditing && userData) {
+      setName(userData.name || "");
+      setStatus(userData.status || "");
+    }
+  }, [userData, isEditing]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,7 +34,14 @@ const Profile = () => {
 
     setIsLoading(true);
     try {
-      await API.auth.updateProfile(formData);
+      console.log("okok")
+      const response = await API.user.updateProfile(formData);
+      console.log("responce ", response);
+      if (response.success && response.user) {
+        setUserData(response.user);
+        setName(response.user.name || "");
+        setStatus(response.user.status || "");
+      }
     } catch (error) {
       console.error("Error updating profile:", error);
     } finally {
@@ -39,6 +57,21 @@ const Profile = () => {
     setIsEditing(false);
   };
 
+  const handleGoogleLink = async ({ credential }) => {
+    if (!credential) return;
+
+    setIsLinkingGoogle(true);
+    try {
+      const response = await API.auth.linkGoogle(credential);
+      setUserData(response.user);
+      toast.success(response.message || "Google account linked successfully.");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Unable to link Google account.");
+    } finally {
+      setIsLinkingGoogle(false);
+    }
+  };
+
   if (!userData) {
     return (
       <div className="flex items-center justify-center h-screen bg-[#f0f2f5]">
@@ -48,6 +81,8 @@ const Profile = () => {
   }
 
   const profileImage = avatar ? URL.createObjectURL(avatar) : userData.avatar;
+  const displayedName = isEditing ? name : (userData.name || name);
+  const displayedStatus = isEditing ? status : (userData.status || status);
 
   return (
     <div className="min-h-screen bg-[#f0f2f5]">
@@ -82,7 +117,7 @@ const Profile = () => {
                     <img src={profileImage} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-4xl font-bold text-white bg-green-500">
-                      {getInitials(name)}
+                      {getInitials(displayedName)}
                     </div>
                   )}
                 </div>
@@ -97,10 +132,26 @@ const Profile = () => {
                 )}
               </div>
 
-              <h2 className="text-xl font-bold text-gray-900 mt-3">{name}</h2>
+              <h2 className="text-xl font-bold text-gray-900 mt-3">{displayedName}</h2>
               <p className="text-sm text-gray-400 mt-0.5">{userData.email}</p>
             </div>
           </div>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-4">
+          <h2 className="text-sm font-semibold text-gray-900">Account Settings</h2>
+          <p className="text-sm text-gray-500 mt-1 mb-4">Google Account</p>
+          {userData.googleId ? (
+            <p className="text-sm text-green-600 font-medium">Google account linked</p>
+          ) : isLinkingGoogle ? (
+            <p className="text-sm text-gray-500">Linking Google account...</p>
+          ) : (
+            <GoogleLogin
+              onSuccess={handleGoogleLink}
+              onError={() => toast.error("Google authentication failed.")}
+              text="continue_with"
+            />
+          )}
         </div>
 
         {/* Form card */}
@@ -142,7 +193,7 @@ const Profile = () => {
                 />
               ) : (
                 <div className="px-4 py-2.5 bg-gray-50 rounded-xl text-sm text-gray-600 min-h-[72px] border border-gray-100">
-                  {status || <span className="text-gray-300">No status message</span>}
+                  {displayedStatus || <span className="text-gray-300">No status message</span>}
                 </div>
               )}
             </div>

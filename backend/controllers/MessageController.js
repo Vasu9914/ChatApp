@@ -17,16 +17,6 @@ const getLatestVisibleMessageForUser = async (userId, friendId) => {
     .lean();
 };
 
-const isBlockedBetweenUsers = (user, otherUser) => {
-  const userId = user._id.toString();
-  const otherUserId = otherUser._id.toString();
-
-  return (
-    (user.blockedUsers || []).some((id) => id.toString() === otherUserId) ||
-    (otherUser.blockedUsers || []).some((id) => id.toString() === userId)
-  );
-};
-
 
 
 const getMessages = async (req, res) => {
@@ -66,10 +56,19 @@ const getMessages = async (req, res) => {
       });
     }
 
-    if (isBlockedBetweenUsers(user, friend)) {
+    // Check if user blocked friend
+    if (user.blockedUsers.includes(friendId)) {
       return res.status(403).json({
         success: false,
-        message: "Messaging is unavailable because one user has blocked the other",
+        message: "You have blocked this user",
+      });
+    }
+
+    // Check if friend blocked user
+    if (friend.blockedUsers.includes(userId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You are blocked by this user",
       });
     }
 
@@ -150,10 +149,19 @@ const sendMessage = async (req, res) => {
         .json({ success: false, message: "Receiver not found" });
     }
 
-    if (isBlockedBetweenUsers(sender, receiver)) {
+    // Check if receiver blocked sender
+    if (receiver.blockedUsers.includes(senderId)) {
       return res.status(403).json({
         success: false,
-        message: "You cannot send messages because one user has blocked the other",
+        message: "You are blocked by this user",
+      });
+    }
+
+    // Check if sender blocked receiver
+    if (sender.blockedUsers.includes(receiverId)) {
+      return res.status(403).json({
+        success: false,
+        message: "You have blocked this user",
       });
     }
 
@@ -263,13 +271,6 @@ const markMessagesAsRead = async (req, res) => {
       });
     }
 
-    if (isBlockedBetweenUsers(user, friend)) {
-      return res.status(403).json({
-        success: false,
-        message: "You cannot mark messages as read because one user has blocked the other",
-      });
-    }
-
     // Check if both are friends
     if (!user.friends.includes(friendId) || !friend.friends.includes(userId)) {
       return res.status(403).json({
@@ -330,25 +331,6 @@ const deleteMessage = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Message not found",
-      });
-    }
-
-    const [user, receiver] = await Promise.all([
-      userModel.findById(userId).select("blockedUsers"),
-      userModel.findById(message.receiver).select("blockedUsers"),
-    ]);
-
-    if (!user || !receiver) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    if (isBlockedBetweenUsers(user, receiver)) {
-      return res.status(403).json({
-        success: false,
-        message: "You cannot delete this message because one user has blocked the other",
       });
     }
 
@@ -452,25 +434,6 @@ const editMessage = async (req, res) => {
       });
     }
 
-    const [sender, receiver] = await Promise.all([
-      userModel.findById(message.sender).select("blockedUsers"),
-      userModel.findById(message.receiver).select("blockedUsers"),
-    ]);
-
-    if (!sender || !receiver) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    if (isBlockedBetweenUsers(sender, receiver)) {
-      return res.status(403).json({
-        success: false,
-        message: "You cannot edit this message because one user has blocked the other",
-      });
-    }
-
     // Check if user is the sender BEFORE updating
     if (message.sender.toString() !== userId.toString()) {
       return res.status(403).json({
@@ -541,13 +504,6 @@ const clearChat = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Friend not found"
-      });
-    }
-
-    if (isBlockedBetweenUsers(user, friend)) {
-      return res.status(403).json({
-        success: false,
-        message: "You cannot clear this chat because one user has blocked the other",
       });
     }
 

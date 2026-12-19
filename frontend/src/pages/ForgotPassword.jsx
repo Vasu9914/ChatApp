@@ -5,7 +5,7 @@ import axios from "axios";
 import { Link } from "react-router-dom";
 
 const ForgotPassword = () => {
-  const { backendUrl, navigate } = useContext(GlobalContext);
+  const { backendUrl } = useContext(GlobalContext);
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isValidEmail, setIsValidEmail] = useState(true);
@@ -20,7 +20,6 @@ const ForgotPassword = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    console.log("enter email " , email);
     if (!email.trim()) {
       setIsValidEmail(false);
       setFormError("Please enter your email address");
@@ -38,26 +37,18 @@ const ForgotPassword = () => {
     setFormError("");
     setIsLoading(true);
     try {
-      sessionStorage.removeItem("passwordResetToken");
-      sessionStorage.removeItem("passwordResetEmail");
-
-      const responce = await axios.post(`${backendUrl}/api/otp/forgot-password`, {
+      const response = await axios.post(`${backendUrl}/api/otp/forgot-password`, {
         email,
       });
 
-      console.log("responce from send otp ", responce);
-      if (responce.data.success) {
-        toast.success("OTP sent successfully!");
-        sessionStorage.setItem("passwordResetEmail", email);
-        setTimeout(() => {
-          navigate("/verify-otp");
-        }, 2000);
+      if (response.data.success) {
+        toast.success("Password reset link sent. Check your email.");
       } 
     } catch (error) {
-      console.error("Error sending OTP:", error);
+      console.error("Error sending reset link:", error);
       setFormError(
         error?.response?.data?.message ||
-          "Failed to send OTP. Please try again."
+          "Failed to send reset link. Please try again."
       );
     } finally {
       setIsLoading(false);
@@ -74,7 +65,7 @@ const ForgotPassword = () => {
               Forgot Password?
             </h2>
             <p className="text-gray-600">
-              Enter your email address and we'll send you an OTP to reset your
+          Enter your email address and we'll send you a link to reset your
               password
             </p>
           </div>
@@ -105,7 +96,7 @@ const ForgotPassword = () => {
               )}
             </div>
 
-            {/* Send OTP Button */}
+            {/* Send reset link button */}
             <button
               type="submit"
               disabled={isLoading || !email.trim()}
@@ -114,10 +105,10 @@ const ForgotPassword = () => {
               {isLoading ? (
                 <div className="flex items-center justify-center gap-2">
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  Sending OTP...
+                  Sending link...
                 </div>
               ) : (
-                "Send OTP"
+                "Send Reset Link"
               )}
             </button>
           </form>

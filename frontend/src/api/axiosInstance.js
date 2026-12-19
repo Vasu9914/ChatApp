@@ -10,8 +10,9 @@ const isAuthEndpoint = (url = "") => {
   return (
     normalizedUrl.includes("/api/auth/login") ||
     normalizedUrl.includes("/api/auth/signup") ||
+    normalizedUrl.includes("/api/auth/google") ||
+    normalizedUrl.includes("/api/auth/link-google") ||
     normalizedUrl.includes("/api/otp/forgot-password") ||
-    normalizedUrl.includes("/api/otp/verify-otp") ||
     normalizedUrl.includes("/api/otp/reset-password")
   );
 };

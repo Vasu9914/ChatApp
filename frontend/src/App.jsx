@@ -9,7 +9,6 @@ import Login from "./pages/Login";
 import Profile from "./pages/Profile.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
 import Signup from "./pages/Signup.jsx";
-import VerifyOTP from "./pages/VerifyOTP.jsx";
 import Chat from "./pages/Chat.jsx";
 
 const App = () => {
@@ -21,7 +20,6 @@ const App = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/verify-otp" element={<VerifyOTP />} />
         <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* Protected — Dashboard is the layout shell */}

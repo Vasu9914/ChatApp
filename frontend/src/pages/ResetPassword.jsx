@@ -3,24 +3,22 @@ import { toast } from "react-toastify";
 import axios from "axios";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
 
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 
 const ResetPassword = () => {
   const { backendUrl, navigate } = useContext(GlobalContext);
-  const resetToken = sessionStorage.getItem("passwordResetToken");
-  const resetEmail = sessionStorage.getItem("passwordResetEmail");
-
-  if (!resetToken || !resetEmail) {
-    return <Navigate to="/forgot-password" replace />;
-  }
-  
-
+  const [searchParams] = useSearchParams();
+  const resetToken = searchParams.get("token");
   const [resetPassword, setResetPassword] = useState({
     newPassword: "",
     confirmPassword: "",
   });
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  if (!resetToken) {
+    return <Navigate to="/forgot-password" replace />;
+  }
 
   const handleResetPassword = async (e) => {
     e.preventDefault();
@@ -38,17 +36,15 @@ const ResetPassword = () => {
 
     try {
       setIsLoading(true);
-      const response = await axios.post(
+      await axios.post(
         `${backendUrl}/api/otp/reset-password`,
         {
           resetToken,
           newPassword,
-        },
+        }
       );
 
-        sessionStorage.removeItem("passwordResetEmail");
-        sessionStorage.removeItem("passwordResetToken");
-        navigate("/login");
+      navigate("/login");
    
     } catch (error) {
       console.error("Password reset error:", error);

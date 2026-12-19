@@ -128,7 +128,7 @@ export const registerSocketHandlers = (io) => {
         isOnline: false,
         lastSeen: new Date(),
       });
-      
+
       console.log(`User ${socket.userId} is offline`);
     });
   });

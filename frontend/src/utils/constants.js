@@ -37,9 +37,8 @@ export const API_ENDPOINTS = {
     MARK_AS_READ: "/api/messages/markasread",
     CLEAR_CHAT: "/api/messages/clearchat",
   },
-  OTP: {
+  PASSWORD_RESET: {
     FORGOT_PASSWORD: "/api/otp/forgot-password",
-    VERIFY_OTP: "/api/otp/verify-otp",
     RESET_PASSWORD: "/api/otp/reset-password",
   },
 };
@@ -52,7 +51,6 @@ export const ROUTES = {
   DASHBOARD: "/dashboard",
   PROFILE: "/profile",
   FORGOT_PASSWORD: "/forgot-password",
-  VERIFY_OTP: "/verify-otp",
   RESET_PASSWORD: "/reset-password",
 };
 
@@ -62,7 +60,6 @@ export const PUBLIC_ROUTES = [
   ROUTES.LOGIN,
   ROUTES.SIGNUP,
   ROUTES.FORGOT_PASSWORD,
-  ROUTES.VERIFY_OTP,
   ROUTES.RESET_PASSWORD,
 ];
 
@@ -70,8 +67,6 @@ export const PUBLIC_ROUTES = [
 export const UI_CONSTANTS = {
   MAX_FILE_SIZE_MB: 10,
   MAX_PROFILE_IMAGE_SIZE_MB: 5,
-  OTP_LENGTH: 6,
-  OTP_EXPIRY_MINUTES: 5,
   MESSAGE_LIMIT_PER_PAGE: 12,
   TOAST_DURATION: 3000,
 };
@@ -111,7 +106,6 @@ export const ERROR_MESSAGES = {
   INVALID_FILE_TYPE: "Please select a valid file type",
   NETWORK_ERROR: "Network error. Please check your connection",
   UNAUTHORIZED: "Your session has expired. Please log in again",
-  INVALID_OTP: "Please enter a valid 6-digit OTP",
 };
 
 // Success Messages
@@ -123,7 +117,5 @@ export const SUCCESS_MESSAGES = {
   FRIEND_DELETED: "Friend removed successfully",
   MESSAGE_SENT: "Message sent",
   MESSAGE_DELETED: "Message deleted",
-  OTP_SENT: "OTP sent to your email",
-  OTP_VERIFIED: "OTP verified successfully",
   PASSWORD_RESET: "Password reset successfully",
 };

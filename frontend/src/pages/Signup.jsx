@@ -1,10 +1,10 @@
 import React from "react";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useState } from "react";
 import { AiFillEye, AiFillEyeInvisible } from "react-icons/ai";
 import { toast } from "react-toastify";
 import { GlobalContext } from "../contexts/GlobalContext.jsx";
 import { register } from "../api/authApi.js";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 
 const Signup = () => {
   const { setToken, navigate, token } = useContext(GlobalContext);
@@ -20,12 +20,10 @@ const Signup = () => {
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Redirect if user is already logged in
-  useEffect(() => {
-    if (token) {
-      navigate("/");
-    }
-  }, [token, navigate]);
+  // Redirect if user is already logged in without triggering an effect loop.
+  if (token) {
+    return <Navigate to="/" replace />;
+  }
 
   const handleChange = (e) => {
     const { name, value } = e.target;

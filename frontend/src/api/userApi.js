@@ -6,13 +6,8 @@ export const getUserData = async () => {
 };
 
 export const updateProfile = async (formData) => {
-  const response = await axiosInstance.put(
-    "/api/users/updateprofile",
-    formData,
-    {
-      headers: { "Content-Type": "multipart/form-data" },
-    }
-  );
+  // Let Axios/browser set the multipart boundary automatically.
+  const response = await axiosInstance.put("/api/users/updateprofile", formData);
   return response.data;
 };
 

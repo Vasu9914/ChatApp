@@ -13,12 +13,7 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: false,
-    },
-    googleId: {
-      type: String,
-      unique: true,
-      sparse: true,
+      required: true,
     },
     friends: [
       {

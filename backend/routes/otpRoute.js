@@ -1,13 +1,16 @@
 import express from "express";
 import {
     resetPassword,
-    sendResetLink
+    storeOTP,
+    verifyOTP
 } from "../controllers/otpController.js";
 
 const otpRouter = express.Router();
 
-// Route to request a password reset link
-otpRouter.post("/forgot-password", sendResetLink);
+// Route to request OTP
+otpRouter.post("/forgot-password", storeOTP);
+// Route to verify OTP
+otpRouter.post("/verify-otp", verifyOTP);
 // Route to reset password
 otpRouter.post("/reset-password", resetPassword);
 
